@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useHub } from '../../context/HubContext';
 import { DIGITAL_ELECTRONICS_DATA } from './digitalData';
+import { LabLearningPath } from '../common/LabLearningPath';
 import {
   Search, ArrowRight, ArrowUpRight, Sparkles, Filter, Play, BookOpen, Layers, Cpu
 } from 'lucide-react';
@@ -104,6 +105,30 @@ export const DigitalCatalogPage = () => {
           </div>
         </div>
       </section>
+
+      <LabLearningPath
+        learningPathId="digital-circuits"
+        eyebrow="First build · digital circuits"
+        title="Make a tiny logic gate earn its keep."
+        description="Start with the three decisions behind digital hardware, then wire them into a circuit and check every input against its output."
+        outcome="Read a truth table and verify a gate"
+        duration="8 min"
+        steps={[
+          { title: 'Meet the inputs', detail: 'Treat 0 and 1 as two clear signal states.' },
+          { title: 'Predict the output', detail: 'Choose inputs and write down what the gate should return.' },
+          { title: 'Build and check', detail: 'Open the circuit studio and compare your prediction.' }
+        ]}
+        actionLabel="Build the first gate"
+        onStart={() => launchCircuitLab('basic-gates', DIGITAL_ELECTRONICS_DATA[0]?.presetId)}
+        onRead={() => openCircuitDoc('basic-gates')}
+        challenge={{
+          questions: [
+            { prompt: 'An AND gate outputs 1 when…', choices: ['Either input is 1', 'Both inputs are 1', 'The inputs are different'], correct: 1, feedback: 'Exactly. AND is high only when A and B are both high.' },
+            { prompt: 'An OR gate outputs 1 when…', choices: ['At least one input is 1', 'Both inputs are 0', 'The inputs match'], correct: 0, feedback: 'Right. OR is high when either input (or both) is high.' },
+            { prompt: 'An XOR gate outputs 1 when…', choices: ['Both inputs are 1', 'The inputs are different', 'Both inputs are 0'], correct: 1, feedback: 'Correct. XOR is high only when the inputs differ.' }
+          ]
+        }}
+      />
 
       {/* CATALOG CARDS GRID SECTION */}
       <section className="mx-auto max-w-[1440px] 2xl:max-w-[1560px] px-5 pt-4 pb-12 sm:px-8 sm:pt-6 sm:pb-16">

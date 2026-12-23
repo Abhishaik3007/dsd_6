@@ -4130,4 +4130,528 @@ export const TinkerTransistorNpn = memo(({
   );
 });
 
+// 15. Piezo Buzzer Component (2.5D Acoustic Cylinder with Animated Sound Waves)
+export const TinkerBuzzer = memo(({
+  x = 0,
+  y = 0,
+  rotation = 0,
+  isSelected = false,
+  isBuzzing = false,
+  frequency = 2000,
+  onPinClick,
+  onMouseDown,
+  onPointerDown
+}) => {
+  const pins = [
+    { key: 'pin_pos', x: -6, y: 28, title: 'Positive (+)' },
+    { key: 'pin_neg', x: 6, y: 28, title: 'Negative (-)' }
+  ];
+
+  return (
+    <g
+      transform={`translate(${x}, ${y}) rotate(${rotation})`}
+      onMouseDown={onMouseDown}
+      onPointerDown={onPointerDown || onMouseDown}
+      className="cursor-move select-none"
+      style={{ filter: isSelected ? 'drop-shadow(0 0 10px #347F7A)' : undefined }}
+    >
+      <defs>
+        <radialGradient id="buzzer-shell" cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stopColor="#475569" />
+          <stop offset="45%" stopColor="#1E293B" />
+          <stop offset="85%" stopColor="#0F172A" />
+          <stop offset="100%" stopColor="#020617" />
+        </radialGradient>
+        <radialGradient id="buzzer-rim" cx="50%" cy="50%" r="50%">
+          <stop offset="70%" stopColor="#334155" />
+          <stop offset="100%" stopColor="#0F172A" />
+        </radialGradient>
+      </defs>
+
+      {/* Ambient Drop Shadow */}
+      <circle cx="0" cy="2" r="22" fill="rgba(0,0,0,0.22)" />
+
+      {/* Metallic Leads */}
+      {pins.map(pin => (
+        <g key={`lead-${pin.key}`}>
+          <line x1={pin.x} y1="14" x2={pin.x} y2="28" stroke="rgba(0,0,0,0.2)" strokeWidth="3.2" strokeLinecap="round" />
+          <line x1={pin.x} y1="14" x2={pin.x} y2="28" stroke="#475569" strokeWidth="2.6" strokeLinecap="round" />
+          <line x1={pin.x} y1="14" x2={pin.x} y2="28" stroke="#CBD5E1" strokeWidth="1.8" strokeLinecap="round" />
+          <line x1={pin.x} y1="14" x2={pin.x} y2="28" stroke="#FFFFFF" strokeWidth="0.7" strokeLinecap="round" opacity="0.85" />
+        </g>
+      ))}
+
+      {/* Cylindrical Piezo Body */}
+      <circle cx="0" cy="0" r="21" fill="url(#buzzer-rim)" stroke="#0F172A" strokeWidth="1.2" />
+      <circle cx="0" cy="0" r="18.5" fill="url(#buzzer-shell)" stroke="#334155" strokeWidth="0.8" />
+
+      {/* Top Specular Ring */}
+      <path d="M -13 -11 A 17 17 0 0 1 13 -11" fill="none" stroke="#FFFFFF" strokeWidth="1" opacity="0.22" strokeLinecap="round" />
+
+      {/* Center Acoustic Aperture & Brass Piezo Disc */}
+      <circle cx="0" cy="0" r="6.5" fill="#020617" stroke="#475569" strokeWidth="0.8" />
+      <circle cx="0" cy="0" r="4.2" fill={isBuzzing ? '#FBBF24' : '#B45309'} opacity={isBuzzing ? 0.95 : 0.75} />
+      <circle cx="0" cy="0" r="1.8" fill="#0F172A" />
+
+      {/* Polarity Markings */}
+      <text x="-11.5" y="3" textAnchor="middle" fill="#F87171" fontSize="8" fontWeight="800" fontFamily="monospace" pointerEvents="none">+</text>
+      <text x="11.5" y="3" textAnchor="middle" fill="#94A3B8" fontSize="8" fontWeight="800" fontFamily="monospace" pointerEvents="none">-</text>
+
+      {/* Active Sound Wave Arcs */}
+      {isBuzzing && (
+        <g pointerEvents="none">
+          <path d="M -14 -21 A 24 24 0 0 1 14 -21" fill="none" stroke="#34D399" strokeWidth="1.8" strokeLinecap="round" className="animate-pulse" />
+          <path d="M -19 -25 A 30 30 0 0 1 19 -25" fill="none" stroke="#10B981" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" className="animate-pulse" />
+          <g transform="translate(0, -35)">
+            <rect x="-18" y="-5.5" width="36" height="11" rx="5.5" fill="#064E3B" stroke="#10B981" strokeWidth="0.9" />
+            <text x="0" y="2.3" textAnchor="middle" fill="#ECFDF5" fontSize="5" fontWeight="800" fontFamily="'JetBrains Mono', monospace">
+              {frequency} Hz
+            </text>
+          </g>
+        </g>
+      )}
+
+      {/* Solder Pin Pads */}
+      {pins.map(pin => (
+        <g key={pin.key}>
+          <circle
+            cx={pin.x}
+            cy={pin.y}
+            r="3.8"
+            fill="#E2E8F0"
+            stroke="#4A5568"
+            strokeWidth="1.2"
+            className="cursor-crosshair hover:stroke-[#347F7A] hover:fill-teal-100 transition-colors"
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); onPinClick?.(pin.key, pin.x, pin.y); }}
+          >
+            <title>{pin.title}</title>
+          </circle>
+          <circle cx={pin.x} cy={pin.y} r="1.5" fill="#64748B" pointerEvents="none" />
+          <circle cx={pin.x - 0.8} cy={pin.y - 0.8} r="0.6" fill="#FFFFFF" opacity="0.65" pointerEvents="none" />
+        </g>
+      ))}
+    </g>
+  );
+});
+
+// 16. SG90 Micro Servo Motor (Rotating Arm & 3-Wire Header)
+export const TinkerServoMotor = memo(({
+  x = 0,
+  y = 0,
+  rotation = 0,
+  isSelected = false,
+  isPowered = false,
+  angle = 90,
+  onPinClick,
+  onMouseDown,
+  onPointerDown
+}) => {
+  const pins = [
+    { key: 'pin_gnd', x: -12, y: 34, color: '#78350F', title: 'GND (Brown)' },
+    { key: 'pin_vcc', x: 0, y: 34, color: '#DC2626', title: 'VCC +5V (Red)' },
+    { key: 'pin_sig', x: 12, y: 34, color: '#F97316', title: 'Signal PWM (Orange)' }
+  ];
+  const clampedAngle = Math.max(0, Math.min(180, Number(angle) || 0));
+  // 0 deg -> -90 deg visual, 90 deg -> 0 deg visual, 180 deg -> +90 deg visual
+  const hornRot = clampedAngle - 90;
+
+  return (
+    <g
+      transform={`translate(${x}, ${y}) rotate(${rotation})`}
+      onMouseDown={onMouseDown}
+      onPointerDown={onPointerDown || onMouseDown}
+      className="cursor-move select-none"
+      style={{ filter: isSelected ? 'drop-shadow(0 0 10px #347F7A)' : undefined }}
+    >
+      <defs>
+        <linearGradient id="servo-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="50%" stopColor="#0284C7" />
+          <stop offset="100%" stopColor="#0369A1" />
+        </linearGradient>
+        <linearGradient id="servo-horn" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#E2E8F0" />
+        </linearGradient>
+      </defs>
+
+      {/* Ambient Drop Shadow */}
+      <rect x="-25" y="-17" width="50" height="36" rx="3" fill="rgba(0,0,0,0.22)" />
+
+      {/* 3 Colored Ribbon Leads */}
+      {pins.map(pin => (
+        <g key={`lead-${pin.key}`}>
+          <line x1={pin.x} y1="16" x2={pin.x} y2="34" stroke={pin.color} strokeWidth="3.2" strokeLinecap="round" />
+          <line x1={pin.x} y1="16" x2={pin.x} y2="34" stroke="#FFFFFF" strokeWidth="0.6" opacity="0.35" strokeLinecap="round" />
+        </g>
+      ))}
+
+      {/* Mounting Flanges with Screw Holes */}
+      <rect x="-32" y="-5" width="64" height="10" rx="2" fill="#0284C7" stroke="#075985" strokeWidth="0.8" />
+      <circle cx="-27" cy="0" r="2.2" fill="#0F172A" stroke="#BAE6FD" strokeWidth="0.6" />
+      <circle cx="27" cy="0" r="2.2" fill="#0F172A" stroke="#BAE6FD" strokeWidth="0.6" />
+
+      {/* Main Translucent Blue SG90 Housing */}
+      <rect x="-22" y="-18" width="44" height="34" rx="2.5" fill="url(#servo-blue)" stroke="#075985" strokeWidth="1" />
+      <rect x="-18" y="3" width="36" height="10" rx="1.2" fill="#0F172A" opacity="0.22" />
+      <text x="-4" y="10" textAnchor="middle" fill="#E0F2FE" fontSize="5" fontWeight="800" fontFamily="sans-serif" pointerEvents="none">SG90</text>
+
+      {/* Gearbox Turret */}
+      <circle cx="9" cy="-4" r="11" fill="#0369A1" stroke="#075985" strokeWidth="0.9" />
+      <circle cx="9" cy="-4" r="8.5" fill="#0284C7" stroke="#38BDF8" strokeWidth="0.6" />
+
+      {/* Rotating White Servo Horn */}
+      <g transform={`translate(9, -4) rotate(${hornRot})`} style={{ transition: 'transform 160ms ease-out' }}>
+        <path
+          d="M -4 0 C -4 -4, 4 -4, 4 0 L 2.2 21 C 1.8 23, -1.8 23, -2.2 21 Z"
+          fill="url(#servo-horn)"
+          stroke="#64748B"
+          strokeWidth="0.8"
+        />
+        <circle cx="0" cy="0" r="4.8" fill="#F8FAFC" stroke="#64748B" strokeWidth="0.8" />
+        <circle cx="0" cy="0" r="1.6" fill="#94A3B8" stroke="#475569" strokeWidth="0.5" />
+        <circle cx="0" cy="11" r="0.8" fill="#94A3B8" />
+        <circle cx="0" cy="16" r="0.8" fill="#94A3B8" />
+      </g>
+
+      {/* Live Angle Badge */}
+      {isPowered && (
+        <g transform="translate(0, -27)" pointerEvents="none">
+          <rect x="-16" y="-5.5" width="32" height="11" rx="5.5" fill="#0C4A6E" stroke="#38BDF8" strokeWidth="0.9" />
+          <text x="0" y="2.3" textAnchor="middle" fill="#E0F2FE" fontSize="5" fontWeight="800" fontFamily="'JetBrains Mono', monospace">
+            {clampedAngle}°
+          </text>
+        </g>
+      )}
+
+      {/* Pin Terminals */}
+      {pins.map(pin => (
+        <g key={pin.key}>
+          <circle
+            cx={pin.x}
+            cy={pin.y}
+            r="3.8"
+            fill="#E2E8F0"
+            stroke="#4A5568"
+            strokeWidth="1.2"
+            className="cursor-crosshair hover:stroke-[#347F7A] hover:fill-teal-100 transition-colors"
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); onPinClick?.(pin.key, pin.x, pin.y); }}
+          >
+            <title>{pin.title}</title>
+          </circle>
+          <circle cx={pin.x} cy={pin.y} r="1.5" fill="#64748B" pointerEvents="none" />
+          <circle cx={pin.x - 0.8} cy={pin.y - 0.8} r="0.6" fill="#FFFFFF" opacity="0.65" pointerEvents="none" />
+        </g>
+      ))}
+    </g>
+  );
+});
+
+// 17. HC-SR04 Ultrasonic Distance Sensor
+export const TinkerUltrasonic = memo(({
+  x = 0,
+  y = 0,
+  rotation = 0,
+  isSelected = false,
+  isPowered = false,
+  distanceCm = 50,
+  onPinClick,
+  onMouseDown,
+  onPointerDown
+}) => {
+  const pins = [
+    { key: 'pin_vcc', x: -18, y: 32, label: 'VCC', title: 'VCC (+5V)' },
+    { key: 'pin_trig', x: -6, y: 32, label: 'TRIG', title: 'Trigger Input' },
+    { key: 'pin_echo', x: 6, y: 32, label: 'ECHO', title: 'Echo Output' },
+    { key: 'pin_gnd', x: 18, y: 32, label: 'GND', title: 'Ground' }
+  ];
+
+  return (
+    <g
+      transform={`translate(${x}, ${y}) rotate(${rotation})`}
+      onMouseDown={onMouseDown}
+      onPointerDown={onPointerDown || onMouseDown}
+      className="cursor-move select-none"
+      style={{ filter: isSelected ? 'drop-shadow(0 0 10px #347F7A)' : undefined }}
+    >
+      <defs>
+        <linearGradient id="hcsr04-pcb" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#1D4ED8" />
+          <stop offset="100%" stopColor="#1E3A8A" />
+        </linearGradient>
+        <radialGradient id="hcsr04-can" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#F8FAFC" />
+          <stop offset="55%" stopColor="#CBD5E1" />
+          <stop offset="100%" stopColor="#64748B" />
+        </radialGradient>
+      </defs>
+
+      {/* Ambient Drop Shadow */}
+      <rect x="-44" y="-20" width="88" height="40" rx="4" fill="rgba(0,0,0,0.22)" />
+
+      {/* 4 Metallic Header Pins */}
+      {pins.map(pin => (
+        <g key={`lead-${pin.key}`}>
+          <line x1={pin.x} y1="18" x2={pin.x} y2="32" stroke="#475569" strokeWidth="2.6" strokeLinecap="round" />
+          <line x1={pin.x} y1="18" x2={pin.x} y2="32" stroke="#CBD5E1" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+      ))}
+
+      {/* Blue PCB */}
+      <rect x="-44" y="-22" width="88" height="40" rx="3.5" fill="url(#hcsr04-pcb)" stroke="#1E40AF" strokeWidth="1.2" />
+
+      {/* Mounting Holes */}
+      <circle cx="-40" cy="-18" r="1.8" fill="#0F172A" stroke="#FBBF24" strokeWidth="0.7" />
+      <circle cx="40" cy="-18" r="1.8" fill="#0F172A" stroke="#FBBF24" strokeWidth="0.7" />
+      <circle cx="-40" cy="14" r="1.8" fill="#0F172A" stroke="#FBBF24" strokeWidth="0.7" />
+      <circle cx="40" cy="14" r="1.8" fill="#0F172A" stroke="#FBBF24" strokeWidth="0.7" />
+
+      {/* Left & Right Ultrasonic Transducer Cans */}
+      {[-23, 23].map((cx, i) => (
+        <g key={i} transform={`translate(${cx}, -2)`}>
+          <circle cx="0" cy="0" r="14.5" fill="url(#hcsr04-can)" stroke="#475569" strokeWidth="1" />
+          <circle cx="0" cy="0" r="11" fill="#1E293B" stroke="#94A3B8" strokeWidth="0.7" />
+          <circle cx="0" cy="0" r="7.5" fill="none" stroke="#475569" strokeWidth="0.6" strokeDasharray="1.5 1.5" />
+          <circle cx="0" cy="0" r="3.5" fill="#0F172A" stroke="#64748B" strokeWidth="0.6" />
+        </g>
+      ))}
+
+      {/* 4.000 MHz Crystal Oscillator */}
+      <rect x="-5.5" y="-16" width="11" height="5" rx="2.2" fill="#E2E8F0" stroke="#64748B" strokeWidth="0.7" />
+      <text x="0" y="-5" textAnchor="middle" fill="#BFDBFE" fontSize="4.2" fontWeight="800" fontFamily="monospace" pointerEvents="none">HC-SR04</text>
+
+      {/* Silkscreen Pin Labels */}
+      {pins.map(pin => (
+        <text key={`lbl-${pin.key}`} x={pin.x} y="15" textAnchor="middle" fill="#E0F2FE" fontSize="3.8" fontWeight="700" fontFamily="monospace" pointerEvents="none">
+          {pin.label}
+        </text>
+      ))}
+
+      {/* Sonar Distance Badge when Powered */}
+      {isPowered && (
+        <g transform="translate(0, -31)" pointerEvents="none">
+          <rect x="-20" y="-5.5" width="40" height="11" rx="5.5" fill="#1E3A8A" stroke="#60A5FA" strokeWidth="0.9" />
+          <text x="0" y="2.3" textAnchor="middle" fill="#EFF6FF" fontSize="5" fontWeight="800" fontFamily="'JetBrains Mono', monospace">
+            {distanceCm} cm
+          </text>
+        </g>
+      )}
+
+      {/* Pin Terminals */}
+      {pins.map(pin => (
+        <g key={pin.key}>
+          <circle
+            cx={pin.x}
+            cy={pin.y}
+            r="3.8"
+            fill="#E2E8F0"
+            stroke="#4A5568"
+            strokeWidth="1.2"
+            className="cursor-crosshair hover:stroke-[#347F7A] hover:fill-teal-100 transition-colors"
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); onPinClick?.(pin.key, pin.x, pin.y); }}
+          >
+            <title>{pin.title}</title>
+          </circle>
+          <circle cx={pin.x} cy={pin.y} r="1.5" fill="#64748B" pointerEvents="none" />
+          <circle cx={pin.x - 0.8} cy={pin.y - 0.8} r="0.6" fill="#FFFFFF" opacity="0.65" pointerEvents="none" />
+        </g>
+      ))}
+    </g>
+  );
+});
+
+// 18. 7-Segment LED Display (10-Pin Common Cathode/Anode)
+export const TinkerSevenSegment = memo(({
+  x = 0,
+  y = 0,
+  rotation = 0,
+  isSelected = false,
+  color = 'red',
+  segments = {},
+  isBurnedOut = false,
+  onPinClick,
+  onMouseDown,
+  onPointerDown
+}) => {
+  const COLOR_MAP = {
+    red: { on: '#EF4444', glow: '#FCA5A5' },
+    green: { on: '#22C55E', glow: '#86EFAC' },
+    blue: { on: '#3B82F6', glow: '#93C5FD' },
+    amber: { on: '#F59E0B', glow: '#FDE68A' }
+  };
+  const pal = COLOR_MAP[color] || COLOR_MAP.red;
+
+  const pins = [
+    { key: 'pin_g', x: -24, y: -32, label: 'g', title: 'Segment G' },
+    { key: 'pin_f', x: -12, y: -32, label: 'f', title: 'Segment F' },
+    { key: 'pin_com_top', x: 0, y: -32, label: 'COM', title: 'Common' },
+    { key: 'pin_a', x: 12, y: -32, label: 'a', title: 'Segment A' },
+    { key: 'pin_b', x: 24, y: -32, label: 'b', title: 'Segment B' },
+    { key: 'pin_e', x: -24, y: 32, label: 'e', title: 'Segment E' },
+    { key: 'pin_d', x: -12, y: 32, label: 'd', title: 'Segment D' },
+    { key: 'pin_com_bot', x: 0, y: 32, label: 'COM', title: 'Common' },
+    { key: 'pin_c', x: 12, y: 32, label: 'c', title: 'Segment C' },
+    { key: 'pin_dp', x: 24, y: 32, label: 'DP', title: 'Decimal Point' }
+  ];
+
+  const segColor = (k) => (segments?.[k] && !isBurnedOut ? pal.on : '#334155');
+  const segOpacity = (k) => (segments?.[k] && !isBurnedOut ? 1 : 0.45);
+
+  return (
+    <g
+      transform={`translate(${x}, ${y}) rotate(${rotation})`}
+      onMouseDown={onMouseDown}
+      onPointerDown={onPointerDown || onMouseDown}
+      className="cursor-move select-none"
+      style={{ filter: isSelected ? 'drop-shadow(0 0 10px #347F7A)' : undefined }}
+    >
+      {/* Ambient Drop Shadow */}
+      <rect x="-30" y="-26" width="60" height="56" rx="3" fill="rgba(0,0,0,0.25)" />
+
+      {/* Metallic Header Leads */}
+      {pins.map(pin => (
+        <line
+          key={`lead-${pin.key}`}
+          x1={pin.x}
+          y1={pin.y < 0 ? -26 : 26}
+          x2={pin.x}
+          y2={pin.y}
+          stroke="#CBD5E1"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      ))}
+
+      {/* Dark Epoxy Faceplate */}
+      <rect x="-30" y="-27" width="60" height="54" rx="2.5" fill="#18181B" stroke="#3F3F46" strokeWidth="1.2" />
+      <rect x="-26" y="-23" width="52" height="46" rx="1.5" fill="#09090B" />
+
+      {/* 7 Segments (a-g) + Decimal Point (dp) */}
+      {/* a (top) */}
+      <polygon points="-10,-19 10,-19 7,-15.5 -7,-15.5" fill={segColor('a')} opacity={segOpacity('a')} />
+      {/* b (top-right) */}
+      <polygon points="11,-18 11,-1 7.5,-3 7.5,-15" fill={segColor('b')} opacity={segOpacity('b')} />
+      {/* c (bot-right) */}
+      <polygon points="11,1 11,18 7.5,15 7.5,3" fill={segColor('c')} opacity={segOpacity('c')} />
+      {/* d (bottom) */}
+      <polygon points="-10,19 10,19 7,15.5 -7,15.5" fill={segColor('d')} opacity={segOpacity('d')} />
+      {/* e (bot-left) */}
+      <polygon points="-11,1 -11,18 -7.5,15 -7.5,3" fill={segColor('e')} opacity={segOpacity('e')} />
+      {/* f (top-left) */}
+      <polygon points="-11,-18 -11,-1 -7.5,-3 -7.5,-15" fill={segColor('f')} opacity={segOpacity('f')} />
+      {/* g (middle) */}
+      <polygon points="-9,0 -6,-2 6,-2 9,0 6,2 -6,2" fill={segColor('g')} opacity={segOpacity('g')} />
+      {/* dp */}
+      <circle cx="17" cy="17" r="2.4" fill={segColor('dp')} opacity={segOpacity('dp')} />
+
+      {/* Burnout Overlay */}
+      {isBurnedOut && (
+        <text x="0" y="3" textAnchor="middle" fill="#FCA5A5" fontSize="11" fontWeight="900" pointerEvents="none">✕</text>
+      )}
+
+      {/* Pin Terminals */}
+      {pins.map(pin => (
+        <g key={pin.key}>
+          <circle
+            cx={pin.x}
+            cy={pin.y}
+            r="3.4"
+            fill="#E2E8F0"
+            stroke="#4A5568"
+            strokeWidth="1.1"
+            className="cursor-crosshair hover:stroke-[#347F7A] hover:fill-teal-100 transition-colors"
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); onPinClick?.(pin.key, pin.x, pin.y); }}
+          >
+            <title>{pin.title}</title>
+          </circle>
+          <circle cx={pin.x} cy={pin.y} r="1.3" fill="#64748B" pointerEvents="none" />
+        </g>
+      ))}
+    </g>
+  );
+});
+
+// 19. TMP36 Temperature Sensor (TO-92 Package)
+export const TinkerTempSensor = memo(({
+  x = 0,
+  y = 0,
+  rotation = 0,
+  isSelected = false,
+  isPowered = false,
+  temperatureC = 25,
+  onPinClick,
+  onMouseDown,
+  onPointerDown
+}) => {
+  const pins = [
+    { key: 'pin_vcc', x: -12, y: 28, title: '+Vs (VCC)' },
+    { key: 'pin_out', x: 0, y: 28, title: 'Vout (Analog Signal)' },
+    { key: 'pin_gnd', x: 12, y: 28, title: 'GND' }
+  ];
+
+  return (
+    <g
+      transform={`translate(${x}, ${y}) rotate(${rotation})`}
+      onMouseDown={onMouseDown}
+      onPointerDown={onPointerDown || onMouseDown}
+      className="cursor-move select-none"
+      style={{ filter: isSelected ? 'drop-shadow(0 0 10px #347F7A)' : undefined }}
+    >
+      {/* Ambient Drop Shadow */}
+      <rect x="-13" y="-14" width="26" height="24" rx="4" fill="rgba(0,0,0,0.22)" />
+
+      {/* 3 Metallic Leads */}
+      {pins.map(pin => (
+        <g key={`lead-${pin.key}`}>
+          <line x1={pin.x} y1="8" x2={pin.x} y2="28" stroke="rgba(0,0,0,0.2)" strokeWidth="3.2" strokeLinecap="round" />
+          <line x1={pin.x} y1="8" x2={pin.x} y2="28" stroke="#475569" strokeWidth="2.6" strokeLinecap="round" />
+          <line x1={pin.x} y1="8" x2={pin.x} y2="28" stroke="#CBD5E1" strokeWidth="1.8" strokeLinecap="round" />
+          <line x1={pin.x} y1="8" x2={pin.x} y2="28" stroke="#FFFFFF" strokeWidth="0.7" strokeLinecap="round" opacity="0.85" />
+        </g>
+      ))}
+
+      {/* TO-92 Molded Epoxy Body */}
+      <path d="M -13 -9 C -13 -16, 13 -16, 13 -9 L 13 8 L -13 8 Z" fill="#1E293B" stroke="#0F172A" strokeWidth="1.2" />
+      <rect x="-11" y="-7" width="22" height="14" rx="1.2" fill="#334155" />
+      <text x="0" y="-1" textAnchor="middle" fill="#E2E8F0" fontSize="4.6" fontWeight="800" fontFamily="monospace" pointerEvents="none">TMP36</text>
+      <text x="0" y="4.5" textAnchor="middle" fill="#94A3B8" fontSize="3.8" fontWeight="700" fontFamily="monospace" pointerEvents="none">GZ</text>
+
+      {/* Live Temperature Badge */}
+      {isPowered && (
+        <g transform="translate(0, -23)" pointerEvents="none">
+          <rect x="-17" y="-5.5" width="34" height="11" rx="5.5" fill="#7C2D12" stroke="#FB923C" strokeWidth="0.9" />
+          <text x="0" y="2.3" textAnchor="middle" fill="#FFEDD5" fontSize="5" fontWeight="800" fontFamily="'JetBrains Mono', monospace">
+            {temperatureC}°C
+          </text>
+        </g>
+      )}
+
+      {/* Pin Terminals */}
+      {pins.map(pin => (
+        <g key={pin.key}>
+          <circle
+            cx={pin.x}
+            cy={pin.y}
+            r="3.8"
+            fill="#E2E8F0"
+            stroke="#4A5568"
+            strokeWidth="1.2"
+            className="cursor-crosshair hover:stroke-[#347F7A] hover:fill-teal-100 transition-colors"
+            onPointerDown={e => e.stopPropagation()}
+            onClick={e => { e.stopPropagation(); onPinClick?.(pin.key, pin.x, pin.y); }}
+          >
+            <title>{pin.title}</title>
+          </circle>
+          <circle cx={pin.x} cy={pin.y} r="1.5" fill="#64748B" pointerEvents="none" />
+          <circle cx={pin.x - 0.8} cy={pin.y - 0.8} r="0.6" fill="#FFFFFF" opacity="0.65" pointerEvents="none" />
+        </g>
+      ))}
+    </g>
+  );
+});
+
 

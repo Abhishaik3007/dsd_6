@@ -1166,6 +1166,235 @@ def bfs(graph, start):
     }
   },
 
+  {
+    id: 'kruskal',
+    title: "Kruskal's Minimum Spanning Tree",
+    category: 'Graph Algorithms',
+    categoryTag: 'Minimum Spanning Tree',
+    paradigm: 'Greedy · Disjoint Set Union',
+    badgeColor: 'bg-[#d9e8df]',
+    shortDesc: 'Connect every vertex with the lightest set of edges and no cycles.',
+    overview: "Kruskal's algorithm sorts the edges by weight and accepts an edge only when it joins two separate components. It stops after selecting V − 1 edges, producing a minimum spanning tree for a connected, undirected, weighted graph.",
+    timeBest: 'O(E log E)',
+    timeAvg: 'O(E log E)',
+    timeWorst: 'O(E log E)',
+    space: 'O(V)',
+    hasLab: true,
+    labCategory: 'pathfinding',
+    howItWorks: [
+      'Sort all graph edges by increasing weight.',
+      'Start with every vertex in its own connected component.',
+      'Scan edges from lightest to heaviest.',
+      'Accept an edge when its endpoints are in different components; otherwise skip it because it would create a cycle.',
+      'Stop after accepting V − 1 edges.'
+    ],
+    invariants: ['The accepted edges never contain a cycle; each accepted edge joins two different components.'],
+    pros: ['Simple and effective when the graph has relatively few edges.', 'The sorted edge order makes each greedy choice easy to inspect.'],
+    cons: ['Requires sorting all edges.', 'A disconnected input produces a minimum spanning forest rather than one spanning tree.'],
+    realWorldUse: 'Designing low-cost networks such as fiber, roads, power lines, and campus connections.',
+    codeSnippets: {
+      javascript: `function kruskal(vertices, edges) {
+  const sets = makeDisjointSet(vertices);
+  const mst = [];
+  for (const edge of sortByWeight(edges)) {
+    if (sets.find(edge.from) === sets.find(edge.to)) continue;
+    sets.union(edge.from, edge.to); mst.push(edge);
+    if (mst.length === vertices.length - 1) break;
+  }
+  return mst;
+}`,
+      python: `def kruskal(vertices, edges):
+    parent = {v: v for v in vertices}
+    def find(x):
+        if parent[x] != x: parent[x] = find(parent[x])
+        return parent[x]
+    mst = []
+    for edge in sorted(edges, key=lambda e: e.weight):
+        if find(edge.u) == find(edge.v): continue
+        parent[find(edge.u)] = find(edge.v)
+        mst.append(edge)
+        if len(mst) == len(vertices) - 1: break
+    return mst`,
+      cpp: `vector<Edge> kruskal(int V, vector<Edge> edges) {
+    sort(edges.begin(), edges.end());
+    DSU dsu(V);
+    vector<Edge> mst;
+    for (auto edge : edges) {
+        if (dsu.find(edge.u) == dsu.find(edge.v)) continue;
+        dsu.unite(edge.u, edge.v);
+        mst.push_back(edge);
+        if (mst.size() == V - 1) break;
+    }
+    return mst;
+}`,
+      java: `List<Edge> kruskal(int vertices, List<Edge> edges) {
+    edges.sort(Comparator.comparingInt(e -> e.weight));
+    DisjointSet sets = new DisjointSet(vertices);
+    List<Edge> mst = new ArrayList<>();
+    for (Edge edge : edges) {
+        if (sets.find(edge.from) == sets.find(edge.to)) continue;
+        sets.union(edge.from, edge.to);
+        mst.add(edge);
+        if (mst.size() == vertices - 1) break;
+    }
+    return mst;
+}`
+    }
+  },
+  {
+    id: 'prim',
+    title: "Prim's Minimum Spanning Tree",
+    category: 'Graph Algorithms',
+    categoryTag: 'Minimum Spanning Tree',
+    paradigm: 'Greedy · Frontier Expansion',
+    badgeColor: 'bg-[#f5dec5]',
+    shortDesc: 'Grow a minimum-cost network from one chosen starting vertex.',
+    overview: "Prim's algorithm starts from one vertex and repeatedly chooses the minimum-weight edge crossing from the current tree to an unvisited vertex. The process ends when every vertex is connected.",
+    timeBest: 'O(E log V)',
+    timeAvg: 'O(E log V)',
+    timeWorst: 'O(E log V)',
+    space: 'O(V)',
+    hasLab: true,
+    labCategory: 'pathfinding',
+    howItWorks: [
+      'Choose a starting vertex and add it to the tree.',
+      'Find the lightest edge that connects the tree to a new vertex.',
+      'Add that edge and vertex to the tree.',
+      'Repeat until all vertices are included.'
+    ],
+    invariants: ['The selected vertices always form one connected tree; every new edge reaches exactly one new vertex.'],
+    pros: ['Naturally grows a connected solution from a chosen start.', 'Works well with priority queues on dense or adjacency-list graphs.'],
+    cons: ['A disconnected graph requires restarting from another component.', 'The basic implementation needs efficient frontier updates for large graphs.'],
+    realWorldUse: 'Growing a low-cost connected network from an existing hub, such as a campus or a power station.',
+    codeSnippets: {
+      javascript: `function prim(graph, start) {
+  const inTree = new Set([start]);
+  const mst = [];
+  while (inTree.size < graph.size) {
+    const edge = cheapestCrossingEdge(graph, inTree);
+    if (!edge) break;
+    mst.push(edge); inTree.add(otherEnd(edge, inTree));
+  }
+  return mst;
+}`,
+      python: `def prim(graph, start):
+    in_tree = {start}
+    mst = []
+    while len(in_tree) < len(graph):
+        edge = cheapest_crossing_edge(graph, in_tree)
+        if edge is None: break
+        mst.append(edge)
+        in_tree.add(edge.other_endpoint(in_tree))
+    return mst`,
+      cpp: `vector<Edge> prim(Graph& graph, int start) {
+    set<int> inTree{start};
+    vector<Edge> mst;
+    while (inTree.size() < graph.size()) {
+        Edge edge = cheapestCrossingEdge(graph, inTree);
+        if (!edge.valid) break;
+        mst.push_back(edge);
+        inTree.insert(otherEndpoint(edge, inTree));
+    }
+    return mst;
+}`,
+      java: `List<Edge> prim(Graph graph, int start) {
+    Set<Integer> inTree = new HashSet<>(Set.of(start));
+    List<Edge> mst = new ArrayList<>();
+    while (inTree.size() < graph.size()) {
+        Edge edge = cheapestCrossingEdge(graph, inTree);
+        if (edge == null) break;
+        mst.add(edge);
+        inTree.add(edge.otherEndpoint(inTree));
+    }
+    return mst;
+}`
+    }
+  },
+  {
+    id: 'bellman-ford',
+    title: 'Bellman–Ford Shortest Paths',
+    category: 'Graph Algorithms',
+    categoryTag: 'Negative Edge Weights',
+    paradigm: 'Repeated Edge Relaxation',
+    badgeColor: 'bg-[#d9e8df]',
+    shortDesc: 'Find shortest paths from a source, including graphs with negative edge weights.',
+    overview: 'Bellman–Ford initializes the source distance to zero and repeatedly relaxes every edge. After at most V − 1 passes, all shortest paths are known if no reachable negative-weight cycle exists. A final pass can detect such a cycle.',
+    timeBest: 'O(V × E)',
+    timeAvg: 'O(V × E)',
+    timeWorst: 'O(V × E)',
+    space: 'O(V)',
+    hasLab: true,
+    labCategory: 'pathfinding',
+    howItWorks: [
+      'Set the source distance to 0 and every other distance to infinity.',
+      'Repeat up to V − 1 times.',
+      'For every directed edge u → v, test whether dist[u] + weight is less than dist[v].',
+      'If it is, update dist[v] and remember u as its predecessor.',
+      'Check once more: a further improvement means a reachable negative cycle exists.'
+    ],
+    invariants: ['After pass k, every shortest path that uses at most k edges has its correct distance.'],
+    pros: ['Supports negative edge weights.', 'Can detect reachable negative-weight cycles.'],
+    cons: ['Usually slower than Dijkstra on graphs with non-negative weights.', 'A negative cycle means a finite shortest path may not exist.'],
+    realWorldUse: 'Routing and financial models where edge values can represent credits, rebates, or other negative costs.',
+    codeSnippets: {
+      javascript: `function bellmanFord(vertices, edges, start) {
+  const dist = initializeDistances(vertices, start);
+  dist[start] = 0;
+  for (let i = 0; i < vertices.length - 1; i++) {
+    for (const edge of edges) {
+      if (dist[edge.from] + edge.weight < dist[edge.to]) {
+        dist[edge.to] = dist[edge.from] + edge.weight;
+      }
+    }
+  }
+  if (hasReachableNegativeCycle(dist, edges)) return null;
+  return dist;
+}`,
+      python: `def bellman_ford(vertices, edges, start):
+    dist = {v: float('inf') for v in vertices}
+    dist[start] = 0
+    for _ in range(len(vertices) - 1):
+        changed = False
+        for u, v, weight in edges:
+            if dist[u] + weight < dist[v]:
+                dist[v] = dist[u] + weight
+                changed = True
+        if not changed: break
+    return dist`,
+      cpp: `vector<int> bellmanFord(int V, vector<Edge>& edges, int start) {
+    vector<int> dist(V, INF);
+    dist[start] = 0;
+    for (int i = 0; i < V - 1; i++) {
+        bool changed = false;
+        for (auto edge : edges) {
+            if (dist[edge.from] != INF && dist[edge.from] + edge.weight < dist[edge.to]) {
+                dist[edge.to] = dist[edge.from] + edge.weight;
+                changed = true;
+            }
+        }
+        if (!changed) break;
+    }
+    return dist;
+}`,
+      java: `int[] bellmanFord(int V, List<Edge> edges, int start) {
+    int[] dist = new int[V];
+    Arrays.fill(dist, INF);
+    dist[start] = 0;
+    for (int i = 0; i < V - 1; i++) {
+        boolean changed = false;
+        for (Edge edge : edges) {
+            if (dist[edge.from] != INF && dist[edge.from] + edge.weight < dist[edge.to]) {
+                dist[edge.to] = dist[edge.from] + edge.weight;
+                changed = true;
+            }
+        }
+        if (!changed) break;
+    }
+    return dist;
+}`
+    }
+  },
+
   // -------------------------------------------------------------
   // DYNAMIC PROGRAMMING & BACKTRACKING
   // -------------------------------------------------------------

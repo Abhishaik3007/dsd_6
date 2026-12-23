@@ -183,22 +183,29 @@ body::-webkit-scrollbar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
+  padding: 7px 10px;
   margin-right: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(52, 127, 122, 0.2);
+  border: 1px solid rgba(117, 221, 204, 0.42);
   border-radius: 8px;
-  color: #e2e8f0;
+  color: #d5fff4;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(52, 127, 122, 0.12), 0 3px 10px rgba(0, 0, 0, 0.2);
   transition: all 0.2s ease;
 }
 
 .toolbar-back-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(52, 127, 122, 0.36);
+  border-color: rgba(153, 246, 228, 0.68);
   color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.toolbar-back-btn:focus-visible {
+  outline: 2px solid #99f6e4;
+  outline-offset: 3px;
 }
 
 .logo-icon {

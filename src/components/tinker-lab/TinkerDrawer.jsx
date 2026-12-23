@@ -1046,6 +1046,95 @@ export const COMPONENT_CATALOG = [
         <circle cx="32" cy="27" r="0.9" fill="#475569" />
       </svg>
     )
+  },
+  {
+    type: 'buzzer',
+    name: 'Piezo Buzzer',
+    category: 'basic',
+    defaultProps: { frequency: 2000, rotation: 0 },
+    icon: (
+      <svg viewBox="0 0 44 44" className="w-11 h-11">
+        <line x1="18" y1="30" x2="18" y2="40" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+        <line x1="26" y1="30" x2="26" y2="40" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="22" cy="20" r="14" fill="#1E293B" stroke="#0F172A" strokeWidth="1.2" />
+        <circle cx="22" cy="20" r="11" fill="#0F172A" stroke="#334155" strokeWidth="0.7" />
+        <circle cx="22" cy="20" r="4.5" fill="#020617" stroke="#475569" strokeWidth="0.8" />
+        <circle cx="22" cy="20" r="2.6" fill="#D97706" />
+        <text x="14" y="22" textAnchor="middle" fill="#F87171" fontSize="6" fontWeight="800">+</text>
+      </svg>
+    )
+  },
+  {
+    type: 'servo_motor',
+    name: 'Servo Motor',
+    category: 'basic',
+    defaultProps: { angle: 90, rotation: 0 },
+    icon: (
+      <svg viewBox="0 0 44 44" className="w-11 h-11">
+        <line x1="15" y1="30" x2="15" y2="40" stroke="#78350F" strokeWidth="2.2" strokeLinecap="round" />
+        <line x1="22" y1="30" x2="22" y2="40" stroke="#DC2626" strokeWidth="2.2" strokeLinecap="round" />
+        <line x1="29" y1="30" x2="29" y2="40" stroke="#F97316" strokeWidth="2.2" strokeLinecap="round" />
+        <rect x="4" y="18" width="36" height="5" rx="1" fill="#0284C7" />
+        <rect x="9" y="11" width="26" height="20" rx="2" fill="#0EA5E9" stroke="#0369A1" strokeWidth="1" />
+        <circle cx="27" cy="18" r="6" fill="#0284C7" stroke="#38BDF8" strokeWidth="0.8" />
+        <rect x="24.5" y="5" width="5" height="14" rx="2" fill="#F8FAFC" stroke="#64748B" strokeWidth="0.8" />
+        <circle cx="27" cy="18" r="2.2" fill="#E2E8F0" stroke="#475569" strokeWidth="0.7" />
+      </svg>
+    )
+  },
+  {
+    type: 'ultrasonic',
+    name: 'Ultrasonic Sensor',
+    category: 'basic',
+    defaultProps: { distanceCm: 50, rotation: 0 },
+    icon: (
+      <svg viewBox="0 0 44 44" className="w-11 h-11">
+        <line x1="13" y1="30" x2="13" y2="40" stroke="#94A3B8" strokeWidth="1.8" strokeLinecap="round" />
+        <line x1="19" y1="30" x2="19" y2="40" stroke="#94A3B8" strokeWidth="1.8" strokeLinecap="round" />
+        <line x1="25" y1="30" x2="25" y2="40" stroke="#94A3B8" strokeWidth="1.8" strokeLinecap="round" />
+        <line x1="31" y1="30" x2="31" y2="40" stroke="#94A3B8" strokeWidth="1.8" strokeLinecap="round" />
+        <rect x="3" y="11" width="38" height="20" rx="2.5" fill="#1D4ED8" stroke="#1E3A8A" strokeWidth="1" />
+        <circle cx="13" cy="21" r="6.5" fill="#CBD5E1" stroke="#475569" strokeWidth="0.9" />
+        <circle cx="13" cy="21" r="4" fill="#1E293B" />
+        <circle cx="31" cy="21" r="6.5" fill="#CBD5E1" stroke="#475569" strokeWidth="0.9" />
+        <circle cx="31" cy="21" r="4" fill="#1E293B" />
+        <rect x="19" y="13" width="6" height="3" rx="1" fill="#E2E8F0" />
+      </svg>
+    )
+  },
+  {
+    type: 'seven_segment',
+    name: '7-Segment Display',
+    category: 'basic',
+    defaultProps: { common: 'cathode', color: 'red', rotation: 0 },
+    icon: (
+      <svg viewBox="0 0 44 44" className="w-11 h-11">
+        <rect x="9" y="6" width="26" height="32" rx="2.5" fill="#18181B" stroke="#3F3F46" strokeWidth="1.2" />
+        <rect x="15" y="10" width="14" height="2.2" rx="0.8" fill="#EF4444" />
+        <rect x="27" y="12" width="2.2" height="9" rx="0.8" fill="#EF4444" />
+        <rect x="27" y="23" width="2.2" height="9" rx="0.8" fill="#EF4444" />
+        <rect x="15" y="31.5" width="14" height="2.2" rx="0.8" fill="#EF4444" />
+        <rect x="15" y="23" width="2.2" height="9" rx="0.8" fill="#334155" />
+        <rect x="15" y="12" width="2.2" height="9" rx="0.8" fill="#EF4444" />
+        <rect x="15" y="20.8" width="14" height="2.2" rx="0.8" fill="#EF4444" />
+        <circle cx="31.5" cy="33" r="1.4" fill="#EF4444" />
+      </svg>
+    )
+  },
+  {
+    type: 'temp_sensor',
+    name: 'Temp Sensor (TMP36)',
+    category: 'basic',
+    defaultProps: { temperatureC: 25, rotation: 0 },
+    icon: (
+      <svg viewBox="0 0 44 44" className="w-11 h-11">
+        <line x1="15" y1="24" x2="15" y2="39" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+        <line x1="22" y1="24" x2="22" y2="39" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+        <line x1="29" y1="24" x2="29" y2="39" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+        <path d="M 12 13 C 12 7, 32 7, 32 13 L 32 25 L 12 25 Z" fill="#1E293B" stroke="#0F172A" strokeWidth="1" />
+        <text x="22" y="19" textAnchor="middle" fill="#E2E8F0" fontSize="5" fontWeight="800" fontFamily="monospace">TMP</text>
+      </svg>
+    )
   }
 ];
 
