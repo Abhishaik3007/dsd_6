@@ -175,6 +175,51 @@ export const COMPONENT_PIN_OFFSETS = {
     pin_a3: { x:  89, y: 78 },
     pin_a4: { x: 102, y: 78 },
     pin_a5: { x: 115, y: 78 }
+  },
+  buzzer: {
+    pin_pos: { x: -6, y: 28 },
+    pin_neg: { x: 6, y: 28 },
+    pin_1: { x: -6, y: 28 },
+    pin_2: { x: 6, y: 28 }
+  },
+  servo_motor: {
+    pin_gnd: { x: -12, y: 34 },
+    pin_vcc: { x: 0, y: 34 },
+    pin_sig: { x: 12, y: 34 },
+    pin_1: { x: -12, y: 34 },
+    pin_2: { x: 0, y: 34 },
+    pin_3: { x: 12, y: 34 }
+  },
+  ultrasonic: {
+    pin_vcc: { x: -18, y: 32 },
+    pin_trig: { x: -6, y: 32 },
+    pin_echo: { x: 6, y: 32 },
+    pin_gnd: { x: 18, y: 32 },
+    pin_1: { x: -18, y: 32 },
+    pin_2: { x: -6, y: 32 },
+    pin_3: { x: 6, y: 32 },
+    pin_4: { x: 18, y: 32 }
+  },
+  seven_segment: {
+    pin_g: { x: -24, y: -32 },
+    pin_f: { x: -12, y: -32 },
+    pin_com_top: { x: 0, y: -32 },
+    pin_a: { x: 12, y: -32 },
+    pin_b: { x: 24, y: -32 },
+    pin_e: { x: -24, y: 32 },
+    pin_d: { x: -12, y: 32 },
+    pin_com_bot: { x: 0, y: 32 },
+    pin_c: { x: 12, y: 32 },
+    pin_dp: { x: 24, y: 32 },
+    pin_com: { x: 0, y: 32 }
+  },
+  temp_sensor: {
+    pin_vcc: { x: -12, y: 28 },
+    pin_out: { x: 0, y: 28 },
+    pin_gnd: { x: 12, y: 28 },
+    pin_1: { x: -12, y: 28 },
+    pin_2: { x: 0, y: 28 },
+    pin_3: { x: 12, y: 28 }
   }
 };
 

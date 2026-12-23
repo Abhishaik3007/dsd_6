@@ -15,7 +15,9 @@ import {
   Menu,
   X,
   Radio,
-  Cpu
+  Cpu,
+  CheckCircle2,
+  Circle
 } from 'lucide-react';
 
 export const LandingPage = ({ initialIndexOpen = false }) => {
@@ -24,6 +26,15 @@ export const LandingPage = ({ initialIndexOpen = false }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isIndexOpen, setIsIndexOpenState] = useState(initialIndexOpen || activeTab === 'labs');
   const [toastMessage, setToastMessage] = useState(null);
+  const [progressSnapshot] = useState(() => {
+    try {
+      return {
+        paths: JSON.parse(localStorage.getItem('signalschool-learning-progress-v1') || '{}'),
+        hasTinkerProject: Boolean(localStorage.getItem('signalschool-tinker-project-v1')),
+        hasDigitalChallenge: localStorage.getItem('signalschool-digital-circuit-challenge-v1') === 'complete'
+      };
+    } catch { return { paths: {}, hasTinkerProject: false, hasDigitalChallenge: false }; }
+  });
 
   const triggerToast = (msg) => {
     setToastMessage(msg);
@@ -246,6 +257,45 @@ export const LandingPage = ({ initialIndexOpen = false }) => {
           {/* Right Interactive Signal Diagram */}
           <div className="lg:pt-6">
             <SignalDiagram />
+          </div>
+        </div>
+      </section>
+
+      {/* STUDENT CONTINUITY */}
+      <section className="border-b border-[#203247]/10 bg-[#f6f3eb]">
+        <div className="mx-auto max-w-[1440px] 2xl:max-w-[1560px] px-5 py-8 sm:px-8 sm:py-10">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[.18em] text-[#347f7a]">Your learning desk</p>
+              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#203247]">Pick up where you left off.</h2>
+              <p className="mt-1 text-sm text-[#526b88]">First checks and your TinkerLab project are saved on this device.</p>
+            </div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#203247]/10 bg-white/70 px-3 py-2 text-xs font-semibold text-[#526b88]">
+              <CheckCircle2 size={15} className="text-[#347f7a]" /> {Object.values(progressSnapshot.paths).filter(Boolean).length} of 3 first checks complete
+            </span>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { title: 'Digital circuits', id: 'digital-circuits', tab: 'digital-catalog', detail: 'Predict a gate, then verify it.' },
+              { title: 'TinkerLab', id: 'tinker', tab: 'tinker-lab', detail: 'Build and simulate a circuit.' },
+              { title: 'Data structures', id: 'data-structures', tab: 'dsa-catalog', detail: 'Explore memory and operations.' },
+              { title: 'Algorithms', id: 'algorithms', tab: 'algo-catalog', detail: 'Predict a step and trace it.' }
+            ].map(item => {
+              const done = item.id === 'tinker'
+                ? progressSnapshot.hasTinkerProject
+                : item.id === 'digital-circuits'
+                  ? Boolean(progressSnapshot.paths[item.id] || progressSnapshot.hasDigitalChallenge)
+                  : Boolean(progressSnapshot.paths[item.id]);
+              return (
+                <button key={item.id} type="button" onClick={() => setActiveTab(item.tab)} className="group flex min-h-[102px] flex-col justify-between rounded-2xl border border-[#203247]/10 bg-white/70 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#347f7a]/40 hover:bg-white hover:shadow-md">
+                  <span className="flex items-center justify-between gap-2 text-sm font-bold text-[#203247]">
+                    {item.title}
+                    {done ? <CheckCircle2 size={17} className="shrink-0 text-[#347f7a]" /> : <Circle size={17} className="shrink-0 text-[#9ba8b3]" />}
+                  </span>
+                  <span className="mt-2 text-xs leading-5 text-[#647895]">{done && item.id === 'tinker' ? 'Project saved on this device.' : done && item.id === 'digital-circuits' && progressSnapshot.hasDigitalChallenge ? 'Circuit challenge complete.' : done ? 'First check complete.' : item.detail}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>

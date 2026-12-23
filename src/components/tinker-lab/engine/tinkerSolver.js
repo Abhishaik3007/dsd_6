@@ -175,6 +175,218 @@ export function solveTinkerCircuit({ components = [], wires = [], breadboards = 
       addEdge(p1, pNeg, 0, 'pin_alias', comp.id);
       addEdge(p2, pPos, 0, 'pin_alias', comp.id);
       addEdge(p1, p2, 20, 'motor_coil', comp.id);
+    } else if (comp.type === 'buzzer') {
+      const posBuzNode = `comp_${comp.id}_pin_pos`;
+      const negBuzNode = `comp_${comp.id}_pin_neg`;
+      let isBuzzing = false;
+      let frequency = Number(comp.props?.frequency) || 2000;
+      let voltage = 0;
+      let currentMa = 0;
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        const toPos = findPathResistance(posNode, posBuzNode, ['diode_reverse']);
+        const fromNeg = findPathResistance(negBuzNode, negNode, ['diode_reverse']);
+
+        if (toPos.connected && fromNeg.connected) {
+          hasClosedCircuit = true;
+          const totalR = toPos.resistance + fromNeg.resistance + 150;
+          currentMa = (vSrc / totalR) * 1000;
+          voltage = currentMa * 0.15; // voltage across 150 ohm piezo element
+          if (voltage >= 1.2 || pSrc.toneHz > 0) {
+            isBuzzing = true;
+            if (pSrc.toneHz > 0) {
+              frequency = pSrc.toneHz;
+            }
+          }
+          break;
+        }
+      }
+
+      componentStates[comp.id] = {
+        isBuzzing,
+        frequency,
+        voltage: Math.round(voltage * 10) / 10,
+        currentMa: Math.round(currentMa * 10) / 10
+      };
+      if (isBuzzing) totalActiveCurrentMa += currentMa;
+    } else if (comp.type === 'servo_motor') {
+      const vccNode = `comp_${comp.id}_pin_vcc`;
+      const gndNode = `comp_${comp.id}_pin_gnd`;
+      const sigNode = `comp_${comp.id}_pin_sig`;
+      let isPowered = false;
+      let angle = Number(comp.props?.angle ?? 90);
+      let currentMa = 0;
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        const toVcc = findPathResistance(posNode, vccNode, ['diode_reverse']);
+        const fromGnd = findPathResistance(gndNode, negNode, ['diode_reverse']);
+        if (toVcc.connected && fromGnd.connected && vSrc >= 3.0) {
+          isPowered = true;
+          hasClosedCircuit = true;
+          currentMa = 25;
+          break;
+        }
+      }
+
+      if (isPowered) {
+        for (const pSrc of powerSources) {
+          const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+          const toSig = findPathResistance(posNode, sigNode, ['diode_reverse']);
+          if (toSig.connected) {
+            if (pSrc.servoAngle !== undefined) {
+              angle = pSrc.servoAngle;
+              currentMa = 80;
+              break;
+            } else if (pSrc.voltage !== undefined) {
+              angle = Math.max(0, Math.min(180, Math.round((pSrc.voltage / 5.0) * 180)));
+              currentMa = 60;
+              break;
+            }
+          }
+        }
+      }
+
+      componentStates[comp.id] = {
+        isPowered,
+        angle: Math.max(0, Math.min(180, angle)),
+        currentMa
+      };
+      if (isPowered) totalActiveCurrentMa += currentMa;
+    } else if (comp.type === 'ultrasonic') {
+      const vccNode = `comp_${comp.id}_pin_vcc`;
+      const gndNode = `comp_${comp.id}_pin_gnd`;
+      const distanceCm = Math.max(2, Math.min(400, Number(comp.props?.distanceCm ?? 50)));
+      let isPowered = false;
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        const toVcc = findPathResistance(posNode, vccNode, ['diode_reverse']);
+        const fromGnd = findPathResistance(gndNode, negNode, ['diode_reverse']);
+        if (toVcc.connected && fromGnd.connected && vSrc >= 3.5) {
+          isPowered = true;
+          hasClosedCircuit = true;
+          break;
+        }
+      }
+
+      const pulseUs = isPowered ? Math.round(distanceCm * 58.2) : 0;
+      componentStates[comp.id] = {
+        isPowered,
+        distanceCm,
+        pulseUs,
+        currentMa: isPowered ? 15 : 0
+      };
+      if (isPowered) totalActiveCurrentMa += 15;
+    } else if (comp.type === 'seven_segment') {
+      const comNode = `comp_${comp.id}_pin_com`;
+      const isCommonCathode = (comp.props?.common || 'cathode') === 'cathode';
+      const segKeys = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'];
+      const segments = {};
+      let anyLit = false;
+      let isBurnedOut = false;
+      let segTotalCurrent = 0;
+
+      segKeys.forEach(k => { segments[k] = false; });
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        for (const k of segKeys) {
+          const segNode = `comp_${comp.id}_pin_${k}`;
+          const toAnode = isCommonCathode
+            ? findPathResistance(posNode, segNode, ['diode_reverse'])
+            : findPathResistance(posNode, comNode, ['diode_reverse']);
+          const fromCathode = isCommonCathode
+            ? findPathResistance(comNode, negNode, ['diode_reverse'])
+            : findPathResistance(segNode, negNode, ['diode_reverse']);
+
+          if (toAnode.connected && fromCathode.connected && vSrc >= 1.8) {
+            hasClosedCircuit = true;
+            const totalR = toAnode.resistance + fromCathode.resistance;
+            const cur = totalR > 0 ? ((vSrc - 1.8) / totalR) * 1000 : 120;
+            if (cur >= 1.5) {
+              segments[k] = true;
+              anyLit = true;
+              segTotalCurrent += cur;
+            }
+            if (totalR === 0 && vSrc >= 3.0) isBurnedOut = true;
+            else if (cur > 45) isBurnedOut = true;
+          }
+        }
+      }
+
+      componentStates[comp.id] = {
+        segments,
+        isLit: anyLit,
+        isBurnedOut,
+        currentMa: Math.round(segTotalCurrent * 10) / 10
+      };
+      if (anyLit) totalActiveCurrentMa += segTotalCurrent;
+    } else if (comp.type === 'temp_sensor') {
+      const vccNode = `comp_${comp.id}_pin_vcc`;
+      const gndNode = `comp_${comp.id}_pin_gnd`;
+      const temperatureC = Math.max(-40, Math.min(125, Number(comp.props?.temperatureC ?? 25)));
+      let isPowered = false;
+      let vSupply = 0;
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        const toVcc = findPathResistance(posNode, vccNode, ['diode_reverse']);
+        const fromGnd = findPathResistance(gndNode, negNode, ['diode_reverse']);
+        if (toVcc.connected && fromGnd.connected && vSrc >= 2.7) {
+          isPowered = true;
+          vSupply = vSrc;
+          hasClosedCircuit = true;
+          break;
+        }
+      }
+
+      const vOut = isPowered
+        ? Math.round(Math.max(0, Math.min(vSupply, 0.5 + temperatureC * 0.01)) * 1000) / 1000
+        : 0;
+
+      componentStates[comp.id] = {
+        isPowered,
+        temperatureC,
+        vOut,
+        currentMa: isPowered ? 0.05 : 0
+      };
     } else if (comp.type === 'arduino_uno') {
       const gnd1 = `comp_${comp.id}_pin_gnd_1`;
       const gnd2 = `comp_${comp.id}_pin_gnd_2`;
@@ -214,6 +426,25 @@ export function solveTinkerCircuit({ components = [], wires = [], breadboards = 
       addEdge(`comp_${comp.id}_pin_2`, pb, 0, 'pin_alias', comp.id);
       addEdge(`comp_${comp.id}_pin_e`, pe, 0, 'pin_alias', comp.id);
       addEdge(`comp_${comp.id}_pin_3`, pe, 0, 'pin_alias', comp.id);
+    } else if (comp.type === 'buzzer') {
+      addEdge(`comp_${comp.id}_pin_pos`, `comp_${comp.id}_pin_1`, 0, 'pin_alias', comp.id);
+      addEdge(`comp_${comp.id}_pin_neg`, `comp_${comp.id}_pin_2`, 0, 'pin_alias', comp.id);
+    } else if (comp.type === 'servo_motor') {
+      addEdge(`comp_${comp.id}_pin_gnd`, `comp_${comp.id}_pin_1`, 0, 'pin_alias', comp.id);
+      addEdge(`comp_${comp.id}_pin_vcc`, `comp_${comp.id}_pin_2`, 0, 'pin_alias', comp.id);
+      addEdge(`comp_${comp.id}_pin_sig`, `comp_${comp.id}_pin_3`, 0, 'pin_alias', comp.id);
+    } else if (comp.type === 'ultrasonic') {
+      addEdge(`comp_${comp.id}_pin_vcc`, `comp_${comp.id}_pin_1`, 0, 'pin_alias', comp.id);
+      addEdge(`comp_${comp.id}_pin_trig`, `comp_${comp.id}_pin_2`, 0, 'pin_alias', comp.id);
+      addEdge(`comp_${comp.id}_pin_echo`, `comp_${comp.id}_pin_3`, 0, 'pin_alias', comp.id);
+      addEdge(`comp_${comp.id}_pin_gnd`, `comp_${comp.id}_pin_4`, 0, 'pin_alias', comp.id);
+    } else if (comp.type === 'seven_segment') {
+      addEdge(`comp_${comp.id}_pin_com_top`, `comp_${comp.id}_pin_com`, 0, 'pin_alias', comp.id);
+      addEdge(`comp_${comp.id}_pin_com_bot`, `comp_${comp.id}_pin_com`, 0, 'pin_alias', comp.id);
+    } else if (comp.type === 'temp_sensor') {
+      addEdge(`comp_${comp.id}_pin_vcc`, `comp_${comp.id}_pin_1`, 0, 'pin_alias', comp.id);
+      addEdge(`comp_${comp.id}_pin_out`, `comp_${comp.id}_pin_2`, 0, 'pin_alias', comp.id);
+      addEdge(`comp_${comp.id}_pin_gnd`, `comp_${comp.id}_pin_3`, 0, 'pin_alias', comp.id);
     }
   });
 
@@ -268,6 +499,8 @@ export function solveTinkerCircuit({ components = [], wires = [], breadboards = 
 
       // Dynamic digital/PWM pins (0 to 13) driven by Arduino code
       const pinVoltages = unoRuntime?.pinVoltages || (comp.props?.code ? {} : { 13: 5.0 });
+      const pinTones = unoRuntime?.pinTones || {};
+      const pinServoAngles = unoRuntime?.pinServoAngles || {};
       for (let p = 0; p <= 13; p++) {
         const v = pinVoltages[p];
         if (v && v > 0) {
@@ -275,6 +508,8 @@ export function solveTinkerCircuit({ components = [], wires = [], breadboards = 
             id: `${comp.id}_d${p}`,
             type: `arduino_d${p}`,
             voltage: v,
+            toneHz: pinTones[p] || 0,
+            servoAngle: pinServoAngles[p],
             posNode: `comp_${comp.id}_pin_${p}`,
             negNode: `comp_${comp.id}_pin_gnd_1`
           });
@@ -735,6 +970,218 @@ export function solveTinkerCircuit({ components = [], wires = [], breadboards = 
       if (isSpinning) {
         totalActiveCurrentMa += currentMa;
       }
+    } else if (comp.type === 'buzzer') {
+      const posBuzNode = `comp_${comp.id}_pin_pos`;
+      const negBuzNode = `comp_${comp.id}_pin_neg`;
+      let isBuzzing = false;
+      let frequency = Number(comp.props?.frequency) || 2000;
+      let voltage = 0;
+      let currentMa = 0;
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        const toPos = findPathResistance(posNode, posBuzNode, ['diode_reverse']);
+        const fromNeg = findPathResistance(negBuzNode, negNode, ['diode_reverse']);
+
+        if (toPos.connected && fromNeg.connected) {
+          hasClosedCircuit = true;
+          const totalR = toPos.resistance + fromNeg.resistance + 150;
+          currentMa = (vSrc / totalR) * 1000;
+          voltage = currentMa * 0.15; // voltage across 150 ohm piezo element
+          if (voltage >= 1.2 || pSrc.toneHz > 0) {
+            isBuzzing = true;
+            if (pSrc.toneHz > 0) {
+              frequency = pSrc.toneHz;
+            }
+          }
+          break;
+        }
+      }
+
+      componentStates[comp.id] = {
+        isBuzzing,
+        frequency,
+        voltage: Math.round(voltage * 10) / 10,
+        currentMa: Math.round(currentMa * 10) / 10
+      };
+      if (isBuzzing) totalActiveCurrentMa += currentMa;
+    } else if (comp.type === 'servo_motor') {
+      const vccNode = `comp_${comp.id}_pin_vcc`;
+      const gndNode = `comp_${comp.id}_pin_gnd`;
+      const sigNode = `comp_${comp.id}_pin_sig`;
+      let isPowered = false;
+      let angle = Number(comp.props?.angle ?? 90);
+      let currentMa = 0;
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        const toVcc = findPathResistance(posNode, vccNode, ['diode_reverse']);
+        const fromGnd = findPathResistance(gndNode, negNode, ['diode_reverse']);
+        if (toVcc.connected && fromGnd.connected && vSrc >= 3.0) {
+          isPowered = true;
+          hasClosedCircuit = true;
+          currentMa = 25;
+          break;
+        }
+      }
+
+      if (isPowered) {
+        for (const pSrc of powerSources) {
+          const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+          const toSig = findPathResistance(posNode, sigNode, ['diode_reverse']);
+          if (toSig.connected) {
+            if (pSrc.servoAngle !== undefined) {
+              angle = pSrc.servoAngle;
+              currentMa = 80;
+              break;
+            } else if (pSrc.voltage !== undefined) {
+              angle = Math.max(0, Math.min(180, Math.round((pSrc.voltage / 5.0) * 180)));
+              currentMa = 60;
+              break;
+            }
+          }
+        }
+      }
+
+      componentStates[comp.id] = {
+        isPowered,
+        angle: Math.max(0, Math.min(180, angle)),
+        currentMa
+      };
+      if (isPowered) totalActiveCurrentMa += currentMa;
+    } else if (comp.type === 'ultrasonic') {
+      const vccNode = `comp_${comp.id}_pin_vcc`;
+      const gndNode = `comp_${comp.id}_pin_gnd`;
+      const distanceCm = Math.max(2, Math.min(400, Number(comp.props?.distanceCm ?? 50)));
+      let isPowered = false;
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        const toVcc = findPathResistance(posNode, vccNode, ['diode_reverse']);
+        const fromGnd = findPathResistance(gndNode, negNode, ['diode_reverse']);
+        if (toVcc.connected && fromGnd.connected && vSrc >= 3.5) {
+          isPowered = true;
+          hasClosedCircuit = true;
+          break;
+        }
+      }
+
+      const pulseUs = isPowered ? Math.round(distanceCm * 58.2) : 0;
+      componentStates[comp.id] = {
+        isPowered,
+        distanceCm,
+        pulseUs,
+        currentMa: isPowered ? 15 : 0
+      };
+      if (isPowered) totalActiveCurrentMa += 15;
+    } else if (comp.type === 'seven_segment') {
+      const comNode = `comp_${comp.id}_pin_com`;
+      const isCommonCathode = (comp.props?.common || 'cathode') === 'cathode';
+      const segKeys = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'];
+      const segments = {};
+      let anyLit = false;
+      let isBurnedOut = false;
+      let segTotalCurrent = 0;
+
+      segKeys.forEach(k => { segments[k] = false; });
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        for (const k of segKeys) {
+          const segNode = `comp_${comp.id}_pin_${k}`;
+          const toAnode = isCommonCathode
+            ? findPathResistance(posNode, segNode, ['diode_reverse'])
+            : findPathResistance(posNode, comNode, ['diode_reverse']);
+          const fromCathode = isCommonCathode
+            ? findPathResistance(comNode, negNode, ['diode_reverse'])
+            : findPathResistance(segNode, negNode, ['diode_reverse']);
+
+          if (toAnode.connected && fromCathode.connected && vSrc >= 1.8) {
+            hasClosedCircuit = true;
+            const totalR = toAnode.resistance + fromCathode.resistance;
+            const cur = totalR > 0 ? ((vSrc - 1.8) / totalR) * 1000 : 120;
+            if (cur >= 1.5) {
+              segments[k] = true;
+              anyLit = true;
+              segTotalCurrent += cur;
+            }
+            if (totalR === 0 && vSrc >= 3.0) isBurnedOut = true;
+            else if (cur > 45) isBurnedOut = true;
+          }
+        }
+      }
+
+      componentStates[comp.id] = {
+        segments,
+        isLit: anyLit,
+        isBurnedOut,
+        currentMa: Math.round(segTotalCurrent * 10) / 10
+      };
+      if (anyLit) totalActiveCurrentMa += segTotalCurrent;
+    } else if (comp.type === 'temp_sensor') {
+      const vccNode = `comp_${comp.id}_pin_vcc`;
+      const gndNode = `comp_${comp.id}_pin_gnd`;
+      const temperatureC = Math.max(-40, Math.min(125, Number(comp.props?.temperatureC ?? 25)));
+      let isPowered = false;
+      let vSupply = 0;
+
+      for (const pSrc of powerSources) {
+        let vSrc = pSrc.voltage || 5;
+        if (pSrc.type === 'battery_9v') vSrc = 9;
+        if (pSrc.type === 'battery_coin') vSrc = 3;
+        if (pSrc.type === 'battery_aa') vSrc = 1.5;
+
+        const posNode = pSrc.posNode || `comp_${pSrc.id}_pin_pos`;
+        const negNode = pSrc.negNode || `comp_${pSrc.id}_pin_neg`;
+
+        const toVcc = findPathResistance(posNode, vccNode, ['diode_reverse']);
+        const fromGnd = findPathResistance(gndNode, negNode, ['diode_reverse']);
+        if (toVcc.connected && fromGnd.connected && vSrc >= 2.7) {
+          isPowered = true;
+          vSupply = vSrc;
+          hasClosedCircuit = true;
+          break;
+        }
+      }
+
+      const vOut = isPowered
+        ? Math.round(Math.max(0, Math.min(vSupply, 0.5 + temperatureC * 0.01)) * 1000) / 1000
+        : 0;
+
+      componentStates[comp.id] = {
+        isPowered,
+        temperatureC,
+        vOut,
+        currentMa: isPowered ? 0.05 : 0
+      };
     } else if (comp.type === 'arduino_uno') {
       const unoRuntime = unoRuntimeStates?.[comp.id] || comp.state?.unoRuntime;
 
@@ -778,6 +1225,41 @@ export function solveTinkerCircuit({ components = [], wires = [], breadboards = 
         }
       });
 
+      // Check active TMP36 Temperature Sensors wired to Arduino analog/digital pins
+      components.filter(c => c.type === 'temp_sensor').forEach(ts => {
+        const tsState = componentStates[ts.id];
+        if (tsState?.isPowered) {
+          const outNode = `comp_${ts.id}_pin_out`;
+          pinsToSolve.forEach(({ id, node }) => {
+            const toPin = findPathResistance(outNode, node, ['diode_reverse']);
+            if (toPin.connected) {
+              solvedPinVoltages[id] = tsState.vOut;
+              if (typeof id === 'string' && id.startsWith('a')) {
+                solvedPinVoltages[14 + parseInt(id.slice(1), 10)] = tsState.vOut;
+              }
+            }
+          });
+        }
+      });
+
+      // Check active Ultrasonic HC-SR04 Sensors wired to Arduino pins (ECHO -> pulseIn)
+      const solvedPinPulseUs = {};
+      components.filter(c => c.type === 'ultrasonic').forEach(us => {
+        const usState = componentStates[us.id];
+        if (usState?.isPowered) {
+          const echoNode = `comp_${us.id}_pin_echo`;
+          pinsToSolve.forEach(({ id, node }) => {
+            const toPin = findPathResistance(echoNode, node, ['diode_reverse']);
+            if (toPin.connected) {
+              const numId = typeof id === 'string' && id.startsWith('a')
+                ? 14 + parseInt(id.slice(1), 10)
+                : Number(id);
+              solvedPinPulseUs[numId] = usState.pulseUs;
+            }
+          });
+        }
+      });
+
       componentStates[comp.id] = {
         isOn: true,
         isUsbConnected: true,
@@ -786,6 +1268,7 @@ export function solveTinkerCircuit({ components = [], wires = [], breadboards = 
         rxLedState: unoRuntime ? Boolean(unoRuntime.rxLedState) : false,
         pinVoltages: unoRuntime?.pinVoltages || { 13: 5.0 },
         solvedPinVoltages,
+        solvedPinPulseUs,
         v5v: 5.0,
         v3v3: 3.3
       };
