@@ -8,6 +8,7 @@ import { useHub } from '../../context/HubContext';
 import { SORTING_ALGOS } from './algoData';
 import { SortingAlgoVisualizer } from './SortingAlgoVisualizer';
 import { PathfindingVisualizer } from './PathfindingVisualizer';
+import { WeightedGraphVisualizer } from './WeightedGraphVisualizer';
 import { SearchPointerVisualizer } from './SearchPointerVisualizer';
 import { DPBacktrackVisualizer } from './DPBacktrackVisualizer';
 import { ALGORITHM_ITEMS } from './algoCatalogData';
@@ -30,11 +31,16 @@ export const AlgoVisualizerLab = () => {
   const [activeSideTab, setActiveSideTab] = useState('invariants'); // 'invariants' | 'code'
   const [codeLang, setCodeLang] = useState('js'); // 'js' | 'python' | 'cpp' | 'java'
   const [copiedCode, setCopiedCode] = useState(false);
+  const [prediction, setPrediction] = useState('');
+  const [showPredictionCheck, setShowPredictionCheck] = useState(false);
 
   // Sync selected algorithm from Hub Context if provided
   useEffect(() => {
     if (selectedAlgoId) {
       setCurrentAlgoId(selectedAlgoId);
+      setActiveStepData(null);
+      setPrediction('');
+      setShowPredictionCheck(false);
       const found = ALGORITHM_ITEMS.find(a => a.id === selectedAlgoId);
       if (found?.labCategory) {
         setActiveCategory(found.labCategory);
@@ -53,7 +59,10 @@ export const AlgoVisualizerLab = () => {
 
   const handleAlgoSelect = (algoId, category) => {
     setCurrentAlgoId(algoId);
+    setActiveStepData(null);
     setActiveCategory(category);
+    setPrediction('');
+    setShowPredictionCheck(false);
   };
 
   const handleCopyCode = () => {
@@ -219,12 +228,20 @@ export const AlgoVisualizerLab = () => {
           )}
 
           {activeCategory === 'pathfinding' && (
-            <PathfindingVisualizer
-              currentAlgoId={currentAlgoId}
-              isDarkMode={isDarkMode}
-              onAlgoSelect={id => setCurrentAlgoId(id)}
-              onStepChange={step => setActiveStepData(step)}
-            />
+            ['kruskal', 'prim', 'bellman-ford'].includes(currentAlgoId) ? (
+              <WeightedGraphVisualizer
+                currentAlgoId={currentAlgoId}
+                isDarkMode={isDarkMode}
+                onStepChange={step => setActiveStepData(step)}
+              />
+            ) : (
+              <PathfindingVisualizer
+                currentAlgoId={currentAlgoId}
+                isDarkMode={isDarkMode}
+                onAlgoSelect={id => setCurrentAlgoId(id)}
+                onStepChange={step => setActiveStepData(step)}
+              />
+            )
           )}
 
           {activeCategory === 'search' && (
@@ -332,6 +349,31 @@ export const AlgoVisualizerLab = () => {
                       : 'Yes (Deterministic)'}
                   </span>
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-[#347f7a]/20 bg-[#eaf3ee] p-3 text-[#203247]">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-xs">Your turn: predict the next step</strong>
+                  {activeStepData && <span className="rounded-full bg-white px-2 py-1 text-[9px] font-bold text-[#347f7a]">Run is in progress</span>}
+                </div>
+                <p className="mt-1 text-[10px] leading-4 text-[#526b88]">Before you play, note what you expect the algorithm to change or compare. Then run one step and check your reasoning.</p>
+                <textarea
+                  value={prediction}
+                  onChange={event => { setPrediction(event.target.value); setShowPredictionCheck(false); }}
+                  placeholder="I think the next step will…"
+                  rows={2}
+                  className="mt-2 w-full resize-y rounded-lg border border-[#203247]/15 bg-white px-3 py-2 text-xs text-[#203247] outline-none placeholder:text-[#8493a4] focus:border-[#347f7a]"
+                  aria-label="Write your prediction before running the algorithm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPredictionCheck(true)}
+                  disabled={!prediction.trim()}
+                  className="mt-2 rounded-full bg-[#347f7a] px-3 py-2 text-[10px] font-bold text-white transition-colors hover:bg-[#286662] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {showPredictionCheck ? 'Check shown' : 'Reveal first-step check'}
+                </button>
+                {showPredictionCheck && <p className="mt-2 rounded-lg bg-white/80 p-2 text-[10px] leading-4"><strong>Compare:</strong> {currentAlgoItem.howItWorks?.[0] || currentAlgoItem.overview}</p>}
               </div>
 
               {/* Key Pedagogical Invariants */}

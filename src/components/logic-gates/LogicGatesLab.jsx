@@ -4,8 +4,9 @@ import Canvas from '../Canvas';
 import Toolbar from '../Toolbar';
 import { simulateCircuit, validateCircuit, GATE_TYPES } from '../../utils/simulator';
 import { getPortCoordinates } from '../../utils/layout';
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, XCircle, ArrowRight, RotateCcw } from 'lucide-react';
 import { useHub } from '../../context/HubContext';
+import { GuidedChallengeCard } from '../common/GuidedChallengeCard';
 
 const PRESETS = {
   empty: { nodes: [], connections: [] },
@@ -537,6 +538,12 @@ export const LogicGatesLab = () => {
   const [toast, setToast] = useState(null);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showTruthTable, setShowTruthTable] = useState(true);
+  const [challengeStep, setChallengeStep] = useState('predict');
+  const [challengePrediction, setChallengePrediction] = useState(null);
+  const [challengeFeedback, setChallengeFeedback] = useState('');
+  const [challengeComplete, setChallengeComplete] = useState(false);
+  const [isChallengeOpen, setIsChallengeOpen] = useState(false);
+  const [isChallengeVisible, setIsChallengeVisible] = useState(true);
   const validationIssues = validateCircuit(nodes, connections);
   const [history, setHistory] = useState({ past: [], future: [] });
   const currentCircuitRef = useRef({ nodes, connections, currentPreset });
@@ -923,12 +930,60 @@ export const LogicGatesLab = () => {
       setNodes(simulatedNodes);
       setConnections(presetConns);
       setCurrentPreset(presetName);
+      if (presetName === 'basic_gates') {
+        setChallengeStep('predict');
+        setChallengePrediction(null);
+        setChallengeFeedback('');
+        setChallengeComplete(false);
+      }
       
       if (presetName !== 'empty') {
         const formattedName = presetName.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
         showToast(`Loaded ${formattedName}`);
       }
     }
+  };
+
+  const inputA = nodes.find(node => node.id === 'in_a');
+  const inputB = nodes.find(node => node.id === 'in_b');
+  const andOutput = nodes.find(node => node.id === 'out_and');
+
+  const handleCheckCircuitPrediction = () => {
+    const actualNodes = simulateCircuit(nodes, connections);
+    const actualOutput = actualNodes.find(node => node.id === 'out_and')?.value;
+    if (typeof actualOutput !== 'boolean') {
+      setChallengeFeedback('The AND output is not available yet. Reload the Basic Gates preset and try again.');
+      return;
+    }
+
+    const expectedOutput = Boolean(inputA?.value && inputB?.value);
+    setChallengeFeedback(
+      challengePrediction === Number(actualOutput)
+        ? `Your prediction matches. With A=${Number(Boolean(inputA?.value))} and B=${Number(Boolean(inputB?.value))}, AND outputs ${Number(actualOutput)} because both inputs must be 1.`
+        : `The simulator shows ${Number(actualOutput)}. With A=${Number(Boolean(inputA?.value))} and B=${Number(Boolean(inputB?.value))}, AND outputs ${Number(expectedOutput)} because both inputs must be 1.`
+    );
+    setChallengeStep('inspect');
+  };
+
+  const handleChangeChallengeInput = () => {
+    if (inputB && !inputB.value) handleToggleInput('in_b');
+    setChallengeStep('observe');
+    setChallengeFeedback('Input B is now 1. Watch the AND output on the canvas, then check what changed.');
+  };
+
+  const handleCheckChangedCircuit = () => {
+    const expectedOutput = Boolean(inputA?.value && inputB?.value);
+    if (inputB?.value && andOutput?.value === expectedOutput) {
+      setChallengeComplete(true);
+      setChallengeStep('complete');
+      setChallengeFeedback(`Nice work: changing B to 1 made the AND output ${Number(Boolean(andOutput.value))} for the current inputs. You predicted, tested, and explained the circuit.`);
+      try { localStorage.setItem('signalschool-digital-circuit-challenge-v1', 'complete'); } catch { /* Challenge feedback still works without storage. */ }
+      return;
+    }
+
+    setChallengeFeedback(!inputB?.value
+      ? 'Input B is still 0. Set it to 1 on the canvas, then check the result again.'
+      : `The current output is ${Number(Boolean(andOutput?.value))}, but the AND rule predicts ${Number(expectedOutput)}. Inspect the wires between the inputs, gate, and output.`);
   };
 
   const handleSaveCircuit = () => {
@@ -980,8 +1035,65 @@ export const LogicGatesLab = () => {
         onRedo={handleRedo}
         canUndo={history.past.length > 0}
         canRedo={history.future.length > 0}
+        challengeOpen={isChallengeVisible && isChallengeOpen}
+        onToggleChallenge={() => {
+          if (!isChallengeVisible) {
+            setIsChallengeVisible(true);
+            setIsChallengeOpen(true);
+          } else {
+            setIsChallengeOpen(open => !open);
+          }
+        }}
       />
-      <div className="workspace-container">
+      {isChallengeVisible && <GuidedChallengeCard
+          dark
+          placement="bottom-right"
+          bottomOffset={76}
+          expanded={isChallengeOpen}
+          onDismiss={() => { setIsChallengeVisible(false); setIsChallengeOpen(false); }}
+          eyebrow="LOGIC NOTE · 01"
+          title={currentPreset !== 'basic_gates' ? 'Try a guided AND-gate challenge.' : challengeStep === 'complete' ? 'A one-bit decision, made visible.' : challengeStep === 'predict' ? 'Predict the AND output.' : challengeStep === 'inspect' ? 'Now change one input.' : 'Read the result.'}
+          description={currentPreset !== 'basic_gates' ? 'Load the Basic Gates Demo to predict and test a simple logic gate. Your current circuit stays as it is until you choose to load the demo.' : challengeStep === 'predict' ? 'Look at the two live inputs on the board. Make your call before checking the circuit.' : challengeStep === 'inspect' ? 'Your prediction is checked. Change B and watch the output follow.' : challengeStep === 'observe' ? 'Compare the new output with the input values, then explain the gate’s rule.' : 'You predicted, tested, and explained a real circuit.'}
+          step={challengeStep === 'predict' ? 1 : challengeStep === 'inspect' ? 2 : challengeStep === 'observe' ? 3 : 4}
+          steps={['Predict', 'Change', 'Explain']}
+        >
+          {currentPreset !== 'basic_gates' ? <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-md text-xs leading-5 text-slate-300">This exercise uses two inputs and one AND gate. Loading the demo is a separate, explicit action.</p>
+            <button type="button" onClick={() => handleLoadPreset('basic_gates')} className="inline-flex items-center gap-1.5 rounded-full bg-[#347f7a] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#286662]">Load Basic Gates Demo <ArrowRight size={13} /></button>
+          </div> : <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="min-w-[72px] rounded-xl border border-white/10 bg-[#111b29] px-3 py-2 text-center">
+                <span className="block font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400">Input A</span>
+                <strong className="mt-0.5 block font-display text-2xl leading-none text-white">{Number(Boolean(inputA?.value))}</strong>
+              </div>
+              <span className="font-display text-xl italic text-slate-400">and</span>
+              <div className="min-w-[72px] rounded-xl border border-white/10 bg-[#111b29] px-3 py-2 text-center">
+                <span className="block font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400">Input B</span>
+                <strong className="mt-0.5 block font-display text-2xl leading-none text-white">{Number(Boolean(inputB?.value))}</strong>
+              </div>
+              <ArrowRight size={16} className="text-teal-300" />
+              <div className="min-w-[72px] rounded-xl border border-teal-300/20 bg-teal-300/10 px-3 py-2 text-center">
+                <span className="block font-mono text-[9px] font-bold uppercase tracking-wider text-teal-200">AND Out</span>
+                <strong className="mt-0.5 block font-display text-2xl leading-none text-white">{Number(Boolean(andOutput?.value))}</strong>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {challengeStep === 'predict' && <>
+                {[0, 1].map(value => (
+                  <button key={value} type="button" aria-pressed={challengePrediction === value} onClick={() => setChallengePrediction(value)} className={`h-10 w-10 rounded-xl border font-display text-xl font-bold transition-all ${challengePrediction === value ? 'border-teal-300 bg-[#347f7a] text-white shadow-sm' : 'border-white/10 bg-[#111b29] text-slate-100 hover:-translate-y-0.5 hover:border-teal-300/60'}`}>{value}</button>
+                ))}
+                <button type="button" disabled={challengePrediction === null} onClick={handleCheckCircuitPrediction} className="inline-flex items-center gap-1.5 rounded-full bg-[#347f7a] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#286662] disabled:cursor-not-allowed disabled:opacity-45">Check my prediction <ArrowRight size={13} /></button>
+              </>}
+              {challengeStep === 'inspect' && <button type="button" onClick={handleChangeChallengeInput} className="inline-flex items-center gap-1.5 rounded-full bg-[#347f7a] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#286662]">Set B to 1 <ArrowRight size={13} /></button>}
+              {challengeStep === 'observe' && <button type="button" onClick={handleCheckChangedCircuit} className="inline-flex items-center gap-1.5 rounded-full bg-[#347f7a] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#286662]">Check what changed <ArrowRight size={13} /></button>}
+              {challengeStep === 'complete' && <button type="button" onClick={() => handleLoadPreset('basic_gates')} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#111b29] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:border-teal-300/50"><RotateCcw size={13} /> Try again</button>}
+            </div>
+          </div>
+          {challengeFeedback && <p className={`mt-3 border-t border-white/10 pt-2.5 text-xs leading-5 ${challengeStep === 'complete' ? 'text-teal-200' : 'text-slate-300'}`}>{challengeFeedback}</p>}
+          </div>}
+      </GuidedChallengeCard>}
+      <div className="workspace-container" style={{ height: 'auto', minHeight: 0 }}>
         <Sidebar
           onAddNode={handleAddNodeFromSidebar}
           onAddNodeAtPosition={handleAddNodeAtPosition}

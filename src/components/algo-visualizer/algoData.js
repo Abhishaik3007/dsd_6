@@ -491,6 +491,36 @@ export const PATHFINDING_ALGOS = {
     guaranteesShortest: false,
     tagline: 'Plunge deep along one path until blocked, then backtrack using LIFO recursion.',
     insight: 'Does NOT guarantee shortest path, but is memory-efficient and fundamental for cycle detection, topological sorting, and maze generation.',
+  },
+  kruskal: {
+    id: 'kruskal',
+    name: "Kruskal's Algorithm",
+    category: 'Minimum Spanning Tree',
+    time: 'O(E log E)',
+    space: 'O(V)',
+    guaranteesShortest: false,
+    tagline: 'Build a minimum spanning tree by adding the lightest edge that does not create a cycle.',
+    insight: 'Sort edges by weight and use disjoint sets to decide whether each edge joins two separate components.',
+  },
+  prim: {
+    id: 'prim',
+    name: "Prim's Algorithm",
+    category: 'Minimum Spanning Tree',
+    time: 'O(E log V)',
+    space: 'O(V)',
+    guaranteesShortest: false,
+    tagline: 'Grow one minimum spanning tree by repeatedly choosing its cheapest outgoing edge.',
+    insight: 'At every step, the selected edge connects the current tree to one new vertex.',
+  },
+  'bellman-ford': {
+    id: 'bellman-ford',
+    name: 'Bellman–Ford',
+    category: 'Weighted Shortest Path',
+    time: 'O(V × E)',
+    space: 'O(V)',
+    guaranteesShortest: true,
+    tagline: 'Find shortest paths from one source, even when some edges have negative weights.',
+    insight: 'Relax all edges repeatedly. A further improvement after V − 1 passes reveals a reachable negative cycle.',
   }
 };
 
