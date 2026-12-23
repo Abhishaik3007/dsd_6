@@ -17,7 +17,12 @@ import {
   TinkerRGBLED,
   TinkerDCMotor,
   TinkerArduinoUno,
-  TinkerTransistorNpn
+  TinkerTransistorNpn,
+  TinkerBuzzer,
+  TinkerServoMotor,
+  TinkerUltrasonic,
+  TinkerSevenSegment,
+  TinkerTempSensor
 } from './TinkerComponents';
 import { getEndpointWorldPos, getComponentPinWorldPos, getBreadboardHoleWorldPos } from './engine/tinkerGeometry';
 
@@ -892,6 +897,92 @@ export const TinkerCanvas = forwardRef(({
                     lLedState={Boolean(simulationActive && (unoState?.lLedState ?? true))}
                     txLedState={Boolean(simulationActive && unoState?.txLedState)}
                     rxLedState={Boolean(simulationActive && unoState?.rxLedState)}
+                    onMouseDown={e => handleComponentMouseDown(e, comp)}
+                    onPointerDown={e => handleComponentMouseDown(e, comp)}
+                    onPinClick={(pinKey) => handlePinClick(comp, pinKey)}
+                  />
+                );
+
+              case 'buzzer':
+                const buzzerState = simulationActive && simulationResult?.componentStates?.[comp.id];
+                return (
+                  <TinkerBuzzer
+                    key={comp.id}
+                    x={comp.x}
+                    y={comp.y}
+                    rotation={comp.rotation || 0}
+                    isSelected={isSelected}
+                    isBuzzing={Boolean(buzzerState?.isBuzzing)}
+                    frequency={buzzerState?.frequency || comp.props?.frequency || 2000}
+                    onMouseDown={e => handleComponentMouseDown(e, comp)}
+                    onPointerDown={e => handleComponentMouseDown(e, comp)}
+                    onPinClick={(pinKey) => handlePinClick(comp, pinKey)}
+                  />
+                );
+
+              case 'servo_motor':
+                const servoState = simulationActive && simulationResult?.componentStates?.[comp.id];
+                return (
+                  <TinkerServoMotor
+                    key={comp.id}
+                    x={comp.x}
+                    y={comp.y}
+                    rotation={comp.rotation || 0}
+                    isSelected={isSelected}
+                    isPowered={Boolean(servoState?.isPowered)}
+                    angle={servoState ? servoState.angle : (comp.props?.angle ?? 90)}
+                    onMouseDown={e => handleComponentMouseDown(e, comp)}
+                    onPointerDown={e => handleComponentMouseDown(e, comp)}
+                    onPinClick={(pinKey) => handlePinClick(comp, pinKey)}
+                  />
+                );
+
+              case 'ultrasonic':
+                const usState = simulationActive && simulationResult?.componentStates?.[comp.id];
+                return (
+                  <TinkerUltrasonic
+                    key={comp.id}
+                    x={comp.x}
+                    y={comp.y}
+                    rotation={comp.rotation || 0}
+                    isSelected={isSelected}
+                    isPowered={Boolean(usState?.isPowered)}
+                    distanceCm={comp.props?.distanceCm ?? 50}
+                    onMouseDown={e => handleComponentMouseDown(e, comp)}
+                    onPointerDown={e => handleComponentMouseDown(e, comp)}
+                    onPinClick={(pinKey) => handlePinClick(comp, pinKey)}
+                  />
+                );
+
+              case 'seven_segment':
+                const segState = simulationActive && simulationResult?.componentStates?.[comp.id];
+                return (
+                  <TinkerSevenSegment
+                    key={comp.id}
+                    x={comp.x}
+                    y={comp.y}
+                    rotation={comp.rotation || 0}
+                    isSelected={isSelected}
+                    color={comp.props?.color || 'red'}
+                    segments={segState?.segments || {}}
+                    isBurnedOut={Boolean(segState?.isBurnedOut)}
+                    onMouseDown={e => handleComponentMouseDown(e, comp)}
+                    onPointerDown={e => handleComponentMouseDown(e, comp)}
+                    onPinClick={(pinKey) => handlePinClick(comp, pinKey)}
+                  />
+                );
+
+              case 'temp_sensor':
+                const tempState = simulationActive && simulationResult?.componentStates?.[comp.id];
+                return (
+                  <TinkerTempSensor
+                    key={comp.id}
+                    x={comp.x}
+                    y={comp.y}
+                    rotation={comp.rotation || 0}
+                    isSelected={isSelected}
+                    isPowered={Boolean(tempState?.isPowered)}
+                    temperatureC={comp.props?.temperatureC ?? 25}
                     onMouseDown={e => handleComponentMouseDown(e, comp)}
                     onPointerDown={e => handleComponentMouseDown(e, comp)}
                     onPinClick={(pinKey) => handlePinClick(comp, pinKey)}

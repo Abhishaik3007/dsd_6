@@ -19,14 +19,19 @@ import { BTreeVisualizer } from './BTreeVisualizer';
 import { AVLTreeVisualizer } from './AVLTreeVisualizer';
 import { useHub } from '../../context/HubContext';
 import { LabTopBar } from '../common/LabTopBar';
+import { GuidedChallengeCard } from '../common/GuidedChallengeCard';
 import './cs-visualizer-styles.css';
 
 export const CSVisualizerLab = () => {
   const { setActiveTab, selectedDsId, setSelectedDsId } = useHub();
 
   // Active DS Selection
-  const [activeDs, setActiveDs] = useState(selectedDsId || 'none');
+  const [activeDs, setActiveDs] = useState(selectedDsId && selectedDsId !== 'none' ? selectedDsId : 'array');
   const [activeTab, setActiveNotebookTab] = useState('visualization'); // 'visualization' | 'code' | 'properties' | 'flow'
+  const [isCoachOpen, setIsCoachOpen] = useState(false);
+  const [isCoachVisible, setIsCoachVisible] = useState(false);
+  const [coachStep, setCoachStep] = useState(1);
+  const [coachGuess, setCoachGuess] = useState('');
 
   // Custom structure title
   const [titleText, setTitleText] = useState('Select Data Structure');
@@ -300,6 +305,34 @@ export const CSVisualizerLab = () => {
     return titles[id] || 'Select Data Structure';
   };
 
+  const getDsInvariant = (id) => ({
+    array: 'Index access is direct; inserting in the middle shifts later values.',
+    'linked-list': 'Each node points to the next. Reaching a position takes traversal.',
+    'doubly-linked-list': 'Each node links forward and backward, enabling two-way traversal.',
+    stack: 'Last in, first out: push and pop happen at the top.',
+    queue: 'First in, first out: add at the rear and remove from the front.',
+    deque: 'Both ends are active: insertions and removals can happen at either end.',
+    tree: 'A traversal order determines how every node is visited.',
+    'binary-tree': 'For a search tree, smaller values go left and larger values go right.',
+    'avl-tree': 'Every node keeps its left and right subtree heights within one.',
+    'red-black-tree': 'Color and black-height rules keep the tree approximately balanced.',
+    heap: 'The root has highest priority; each parent respects the heap order.',
+    graph: 'Traversal follows edges and tracks visited vertices to avoid repeats.',
+    'hash-table': 'A hash maps keys to buckets; collisions need a resolution strategy.',
+    trie: 'Shared prefixes share nodes, so paths represent words character by character.',
+    'b-tree': 'Keys stay ordered inside multi-key nodes, with balanced leaf depth.',
+    set: 'Every value is unique; adding a duplicate does not create another entry.'
+  }[id] || 'Watch how the selected operation preserves the structure’s rules.');
+
+  const getComplexityFamily = (complexity) => {
+    if (complexity.startsWith('O(1)')) return 'O(1)';
+    if (complexity.startsWith('O(log')) return 'O(log n)';
+    if (complexity.startsWith('O(V')) return 'O(V + E)';
+    if (complexity.startsWith('O(k')) return 'O(k)';
+    if (complexity.startsWith('O(n log')) return 'O(n log n)';
+    return 'O(n)';
+  };
+
   const getOperationsForDs = (ds) => {
     if (ds === 'stack') {
       return [
@@ -473,6 +506,15 @@ export const CSVisualizerLab = () => {
     return { time: 'O(1)', space: 'O(1)' };
   };
 
+  const coachComplexity = getComplexityForOperation(activeDs, operationType);
+  const coachAnswer = getComplexityFamily(coachComplexity.time);
+  const coachChoices = ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(V + E)', 'O(k)'];
+
+  useEffect(() => {
+    setCoachStep(1);
+    setCoachGuess('');
+  }, [activeDs, operationType]);
+
   const handleDsSelect = (dsId) => {
     setActiveDs(dsId);
     if (typeof setSelectedDsId === 'function') {
@@ -570,9 +612,34 @@ export const CSVisualizerLab = () => {
         backLabel="Docs"
         floating={true}
         isDarkMode={isDarkMode}
+        rightActions={<button type="button" onClick={() => { setIsCoachVisible(true); setIsCoachOpen(open => !open); }} aria-pressed={isCoachOpen} className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition-colors ${isCoachOpen ? 'border-[#347f7a] bg-[#347f7a] text-white' : isDarkMode ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20' : 'border-[#347f7a]/20 bg-white text-[#347f7a] hover:bg-[#347f7a]/10'}`}><Sparkles size={14} /> Coach</button>}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
         onOpenHelp={() => setIsHelpOpen(true)}
       />
+
+      {isCoachVisible && <GuidedChallengeCard
+        dark={isDarkMode}
+        placement="bottom-left"
+        bottomOffset={18}
+        expanded={isCoachOpen}
+        onDismiss={() => { setIsCoachVisible(false); setIsCoachOpen(false); }}
+        eyebrow="DATA STRUCTURE · COACH"
+        title={coachStep === 3 ? 'Explain what the operation showed.' : `Predict the cost of ${getOperationsForDs(activeDs).find(op => op.value === operationType)?.label?.toLowerCase() || 'this operation'}.`}
+        description={`${getDsTitle(activeDs)} · Think about how the selected operation scales as the structure grows.`}
+        step={coachStep}
+        steps={['Predict', 'Try it', 'Explain']}
+      >
+        <p className={`text-xs leading-5 ${isDarkMode ? 'text-slate-300' : 'text-[#526b88]'}`}>How does this operation scale with the amount of data?</p>
+        {coachStep === 1 && <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {coachChoices.map(choice => <button key={choice} type="button" aria-pressed={coachGuess === choice} onClick={() => setCoachGuess(choice)} className={`rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-bold transition-colors ${coachGuess === choice ? 'border-[#347f7a] bg-[#347f7a] text-white' : isDarkMode ? 'border-white/10 bg-[#111b29] text-slate-200 hover:border-teal-300/50' : 'border-[#203247]/10 bg-white text-[#203247] hover:border-[#347f7a]'}`}>{choice}</button>)}
+          <button type="button" disabled={!coachGuess} onClick={() => setCoachStep(2)} className="rounded-full bg-[#347f7a] px-3 py-2 text-[10px] font-bold text-white disabled:opacity-40">Check prediction</button>
+        </div>}
+        {coachStep === 2 && <div className="mt-2 space-y-2">
+          <p className={`rounded-lg p-2 text-[11px] leading-4 ${isDarkMode ? 'bg-white/5 text-slate-200' : 'bg-[#347f7a]/5 text-[#203247]'}`}><strong>{coachGuess === coachAnswer ? 'Good prediction.' : 'Compare your estimate.'}</strong> This operation is {coachComplexity.time}. {getDsInvariant(activeDs)}</p>
+          <button type="button" onClick={() => { setActiveNotebookTab('visualization'); handleExecuteOperation(); setCoachStep(3); }} className="inline-flex items-center gap-1.5 rounded-full bg-[#347f7a] px-3.5 py-2 text-[11px] font-bold text-white hover:bg-[#286662]"><Play size={12} fill="currentColor" /> Run selected operation</button>
+        </div>}
+        {coachStep === 3 && <div className={`mt-2 rounded-lg p-2.5 text-[11px] leading-5 ${isDarkMode ? 'bg-white/5 text-slate-200' : 'bg-[#347f7a]/5 text-[#203247]'}`}><strong>Keep in mind:</strong> {getDsInvariant(activeDs)} <span className="block mt-1">Expected time: <strong className="font-mono text-[#347f7a]">{coachComplexity.time}</strong> · Space: <strong className="font-mono text-[#347f7a]">{coachComplexity.space}</strong></span><button type="button" onClick={() => { setCoachStep(1); setCoachGuess(''); }} className="mt-2 text-[10px] font-bold text-[#347f7a] hover:underline">Try another prediction</button></div>}
+      </GuidedChallengeCard>}
 
       {/* HELP & LAB GUIDE MODAL (WIDE MAX-W-3XL LAYOUT) */}
       {isHelpOpen && (
@@ -883,6 +950,13 @@ export const CSVisualizerLab = () => {
           {/* OPERATIONS PANEL */}
           <div className="right-panel-card ops-panel-card relative z-30">
             <div className="panel-title">OPERATIONS PANEL</div>
+
+            {activeDs !== 'none' && <div className="mb-3 rounded-xl border border-[#347f7a]/20 bg-[#eaf3ee] p-3 text-[#203247]">
+              <span className="font-mono text-[9px] font-bold uppercase tracking-[.14em] text-[#347f7a]">Structure rule · {getDsTitle(activeDs)}</span>
+              <p className="mt-1 text-[11px] leading-5">{getDsInvariant(activeDs)}</p>
+              <p className="mt-1 text-[10px] leading-4 text-[#526b88]">Selected operation: <strong>{getOperationsForDs(activeDs).find(op => op.value === operationType)?.label}</strong> · Time <strong className="font-mono text-[#347f7a]">{coachComplexity.time}</strong></p>
+              {activeOp && <p className="mt-2 rounded-lg bg-white/80 px-2.5 py-1.5 text-[10px] font-semibold text-[#347f7a]">Operation complete. Compare the structure before and after the animation.</p>}
+            </div>}
 
             {/* CUSTOM MODERN DROPDOWN */}
             <div className="form-field-group relative">

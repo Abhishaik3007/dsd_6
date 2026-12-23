@@ -3,6 +3,7 @@ import { useHub } from '../../context/HubContext';
 import { DATA_STRUCTURES_DATA } from './dsaData';
 import { UserProfileMenu } from '../common/UserProfileMenu';
 import { SignalSchoolLogo } from '../common/SignalSchoolLogo';
+import { LabLearningPath } from '../common/LabLearningPath';
 import { 
   Search, ArrowRight, ArrowUpRight, Sparkles, Filter, Play, BookOpen, Layers
 } from 'lucide-react';
@@ -42,7 +43,7 @@ export const DSACatalogPage = () => {
               data structures directory
             </span>
             <button
-              onClick={() => launchDsLab('none')}
+              onClick={() => launchDsLab('array')}
               className="bg-[#203247] text-[#f6f3eb] rounded-full px-5 py-2.5 text-sm font-semibold hover:bg-[#347f7a] transition-colors cursor-pointer shadow-sm border-none flex items-center gap-1.5"
             >
               <span>Interactive DS Lab</span> <ArrowUpRight size={14} />
@@ -110,6 +111,29 @@ export const DSACatalogPage = () => {
           </div>
         </div>
       </section>
+
+      <LabLearningPath
+        learningPathId="data-structures"
+        eyebrow="First build · data structures"
+        title="See why an array can jump straight to a value."
+        description="Use a small row of memory cells to connect an operation you know—index lookup—to the way data is laid out in memory."
+        outcome="Explain index access and insertion tradeoffs"
+        duration="10 min"
+        steps={[
+          { title: 'Read the layout', detail: 'Follow each value to its address and index.' },
+          { title: 'Try an operation', detail: 'Access, insert, or remove a value and watch the cells.' },
+          { title: 'Name the tradeoff', detail: 'Compare fast lookup with the cost of shifting items.' }
+        ]}
+        actionLabel="Explore the array"
+        onStart={() => openDsDoc('array')}
+        challenge={{
+          questions: [
+            { prompt: 'Where are array values usually stored?', choices: ['In consecutive memory slots', 'Scattered randomly', 'Only on the call stack'], correct: 0, feedback: 'Right. Nearby values occupy consecutive slots, which helps with direct access.' },
+            { prompt: 'Why can an array read a known index in O(1)?', choices: ['It checks every value first', 'It calculates the address directly', 'It sorts the array on each read'], correct: 1, feedback: 'Exactly. The index maps directly to an address using the base address and item size.' },
+            { prompt: 'What usually happens when inserting into the middle?', choices: ['Later values shift over', 'Every value gets re-sorted', 'Nothing moves'], correct: 0, feedback: 'Right. Later values shift to make a gap, so a middle insertion takes O(n) work.' }
+          ]
+        }}
+      />
 
       {/* CATALOG CARDS GRID SECTION */}
       <section className="mx-auto max-w-[1440px] 2xl:max-w-[1560px] px-5 pt-4 pb-12 sm:px-8 sm:pt-6 sm:pb-16">
@@ -192,7 +216,7 @@ export const DSACatalogPage = () => {
           </div>
           <div className="flex items-center gap-6">
             <button onClick={() => setActiveTab('hub')} className="hover:text-[#203247] cursor-pointer border-none bg-transparent p-0">Home</button>
-            <button onClick={() => launchDsLab('none')} className="hover:text-[#203247] cursor-pointer border-none bg-transparent p-0">DS Lab</button>
+            <button onClick={() => launchDsLab('array')} className="hover:text-[#203247] cursor-pointer border-none bg-transparent p-0">DS Lab</button>
           </div>
         </div>
       </footer>

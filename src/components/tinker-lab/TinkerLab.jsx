@@ -1,12 +1,14 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useHub } from '../../context/HubContext';
 import { TinkerCanvas } from './TinkerCanvas';
 import { TinkerDrawer } from './TinkerDrawer';
 import { solveTinkerCircuit } from './engine/tinkerSolver';
 import { TinkerCodeEditor } from './TinkerCodeEditor';
 import { DEFAULT_ARDUINO_CODE, ARDUINO_PRESETS, ArduinoRunner } from './engine/arduinoRuntime';
+import { GuidedChallengeCard } from '../common/GuidedChallengeCard';
 import {
   ArrowLeft,
+  ArrowRight,
   Layers,
   ChevronDown,
   Check,
@@ -24,6 +26,7 @@ import {
   Sparkles,
   Sliders,
   CheckCircle2,
+  Save,
   Info,
   PanelLeft,
   Code,
@@ -41,6 +44,18 @@ export const WIRE_COLORS = [
   { id: 'brown', label: 'Brown', hex: '#8B4513' },
   { id: 'white', label: 'White', hex: '#E2E8F0' }
 ];
+
+const TINKER_PROJECT_STORAGE_KEY = 'signalschool-tinker-project-v1';
+
+const readSavedTinkerProject = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TINKER_PROJECT_STORAGE_KEY) || 'null');
+    if (!saved || !Array.isArray(saved.components) || !Array.isArray(saved.wires) || !Array.isArray(saved.breadboards)) return null;
+    return saved;
+  } catch {
+    return null;
+  }
+};
 
 export const CIRCUIT_PRESETS = [
   {
@@ -494,14 +509,22 @@ const TinkerSelect = ({
 
 export const TinkerLab = () => {
   const { setActiveTab } = useHub();
+  const [initialProject] = useState(readSavedTinkerProject);
 
   // Project Info
-  const [projectName, setProjectName] = useState('Signal-Circuits-01');
+  const [projectName, setProjectName] = useState(() => initialProject?.projectName || 'Signal-Circuits-01');
+  const [lastSavedAt, setLastSavedAt] = useState(() => initialProject?.savedAt || null);
   const [activeViewMode, setActiveViewMode] = useState('circuits');
 
   // Theme & Modal States (SignalSchool Vibe)
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isChallengeOpen, setIsChallengeOpen] = useState(false);
+  const [isChallengeVisible, setIsChallengeVisible] = useState(true);
+  const [starterPrediction, setStarterPrediction] = useState(null);
+  const [starterChallengePhase, setStarterChallengePhase] = useState('predict');
+  const [starterBaseline, setStarterBaseline] = useState(null);
+  const [starterChallengeFeedback, setStarterChallengeFeedback] = useState('');
 
   // Toolbar States
   const [isSimulating, setIsSimulating] = useState(false);
@@ -547,9 +570,30 @@ export const TinkerLab = () => {
 
   // Circuit Data initialized from first working preset
   const defaultPreset = CIRCUIT_PRESETS[0];
-  const [breadboards, setBreadboards] = useState(defaultPreset.breadboards);
-  const [components, setComponents] = useState(defaultPreset.components);
-  const [wires, setWires] = useState(defaultPreset.wires);
+  const [breadboards, setBreadboards] = useState(() => initialProject?.breadboards || defaultPreset.breadboards);
+  const [components, setComponents] = useState(() => initialProject?.components || defaultPreset.components);
+  const [wires, setWires] = useState(() => initialProject?.wires || defaultPreset.wires);
+
+  const saveProjectNow = useCallback(() => {
+    const savedAt = Date.now();
+    try {
+      localStorage.setItem(TINKER_PROJECT_STORAGE_KEY, JSON.stringify({
+        projectName,
+        breadboards,
+        components,
+        wires,
+        savedAt
+      }));
+      setLastSavedAt(savedAt);
+    } catch {
+      setLastSavedAt(null);
+    }
+  }, [projectName, breadboards, components, wires]);
+
+  useEffect(() => {
+    const saveTimer = window.setTimeout(saveProjectNow, 500);
+    return () => window.clearTimeout(saveTimer);
+  }, [saveProjectNow]);
 
   // Undo / Redo History
   const [history, setHistory] = useState([]);
@@ -636,7 +680,9 @@ export const TinkerLab = () => {
               pinVoltages,
               lLedState: ledStates.lLed,
               txLedState: ledStates.txLed,
-              rxLedState: ledStates.rxLed
+              rxLedState: ledStates.rxLed,
+              pinTones: ledStates.pinTones || {},
+              pinServoAngles: ledStates.pinServoAngles || {}
             }
           }));
         },
@@ -658,6 +704,10 @@ export const TinkerLab = () => {
       const initSolved = simulationResult?.componentStates?.[comp.id]?.solvedPinVoltages;
       if (initSolved) {
         runner.setExternalVoltages(initSolved);
+      }
+      const initPulse = simulationResult?.componentStates?.[comp.id]?.solvedPinPulseUs;
+      if (initPulse) {
+        runner.setExternalPulseUs(initPulse);
       }
     });
 
@@ -735,18 +785,114 @@ export const TinkerLab = () => {
     return solveTinkerCircuit({ components, wires, breadboards, unoRuntimeStates });
   }, [isSimulating, components, wires, breadboards, unoRuntimeStates]);
 
-  // Synchronize solved external circuit voltages with active Arduino runners
+  const starterLed = components.find(component => component.type === 'led');
+  const guidedLedIsLit = Boolean(starterLed && simulationResult?.componentStates?.[starterLed.id]?.isLit);
+
+  const runStarterChallenge = () => {
+    if (!starterLed) return;
+    const result = solveTinkerCircuit({ components, wires, breadboards, unoRuntimeStates });
+    const ledState = result.componentStates?.[starterLed.id];
+    const isLit = Boolean(ledState?.isLit && !ledState?.isBurnedOut);
+    const circuitExplanation = ledState?.isBurnedOut
+      ? 'The circuit is overdriving the LED, so it is marked burned out.'
+      : isLit
+        ? 'Current reaches the LED through the resistor and returns to ground.'
+        : 'The solver found no complete path for current.';
+
+    if (starterChallengePhase === 'predict') {
+      setStarterBaseline(isLit);
+      setStarterChallengeFeedback(
+        starterPrediction === isLit
+          ? `Good prediction. The LED ${isLit ? 'lights' : 'stays dark'} in this circuit. ${circuitExplanation}`
+          : `Your prediction was ${starterPrediction ? '“lit”' : '“dark”'}. The circuit shows ${isLit ? 'a lit LED' : 'a dark LED'}. ${circuitExplanation}`
+      );
+      setStarterChallengePhase('result');
+    } else {
+      setStarterChallengeFeedback(
+        isLit !== starterBaseline
+          ? `The LED changed from ${starterBaseline ? 'lit' : 'dark'} to ${isLit ? 'lit' : 'dark'}. Removing that wire opened the path, so current could no longer complete the loop.`
+          : `The LED is still ${isLit ? 'lit' : 'dark'}. The change did not alter the circuit’s current path. Try removing the wire between the LED cathode and ground.`
+      );
+      setStarterChallengePhase('review');
+    }
+    setIsSimulating(true);
+  };
+
+  // Synchronize solved external circuit voltages and pulse widths with active Arduino runners
   useEffect(() => {
     if (!isSimulating || !simulationResult) return;
     const unos = components.filter(c => c.type === 'arduino_uno');
     unos.forEach(u => {
       const runner = runnersRef.current[u.id];
-      const solved = simulationResult.componentStates?.[u.id]?.solvedPinVoltages;
-      if (runner && solved) {
-        runner.setExternalVoltages(solved);
+      const uState = simulationResult.componentStates?.[u.id];
+      if (runner && uState?.solvedPinVoltages) {
+        runner.setExternalVoltages(uState.solvedPinVoltages);
+      }
+      if (runner && uState?.solvedPinPulseUs) {
+        runner.setExternalPulseUs(uState.solvedPinPulseUs);
       }
     });
   }, [isSimulating, simulationResult, components]);
+
+  // Web Audio synthesizer for active Piezo Buzzers
+  const audioCtxRef = useRef(null);
+  const buzzerOscRef = useRef(null);
+  const buzzerGainRef = useRef(null);
+
+  useEffect(() => {
+    const activeBuzzer = isSimulating && simulationResult
+      ? components
+          .filter(c => c.type === 'buzzer')
+          .map(c => simulationResult.componentStates?.[c.id])
+          .find(st => st?.isBuzzing)
+      : null;
+
+    if (!activeBuzzer) {
+      if (buzzerGainRef.current && audioCtxRef.current) {
+        buzzerGainRef.current.gain.setTargetAtTime(0, audioCtxRef.current.currentTime, 0.015);
+      }
+      return;
+    }
+
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new AudioCtx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      if (!buzzerOscRef.current) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        buzzerOscRef.current = osc;
+        buzzerGainRef.current = gain;
+      }
+      const freq = Math.max(50, Math.min(12000, Number(activeBuzzer.frequency) || 2000));
+      buzzerOscRef.current.frequency.setTargetAtTime(freq, ctx.currentTime, 0.01);
+      buzzerGainRef.current.gain.setTargetAtTime(0.035, ctx.currentTime, 0.015);
+    } catch {
+      // Ignore audio errors if blocked by browser autoplay policy
+    }
+  }, [isSimulating, simulationResult, components]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        buzzerOscRef.current?.stop();
+        audioCtxRef.current?.close();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, []);
 
   // Load Preset
   const handleLoadPreset = (preset) => {
@@ -757,6 +903,11 @@ export const TinkerLab = () => {
     setIsPresetMenuOpen(false);
     setSelectedId(null);
     setSelectedType(null);
+    setStarterPrediction(null);
+    setStarterChallengePhase('predict');
+    setStarterBaseline(null);
+    setStarterChallengeFeedback('');
+    setIsSimulating(false);
   };
 
   // Handle Add / Place Component from Drawer (supports both drag-drop and click-to-place)
@@ -1021,6 +1172,28 @@ export const TinkerLab = () => {
             {isDarkMode ? <Moon size={16} /> : <Sun size={16} />}
           </button>
 
+          {starterLed && <button
+            type="button"
+            onClick={() => {
+              if (!isChallengeVisible) {
+                setIsChallengeVisible(true);
+                setIsChallengeOpen(true);
+              } else {
+                setIsChallengeOpen(open => !open);
+              }
+            }}
+            aria-pressed={isChallengeVisible && isChallengeOpen}
+            title="Toggle the guided circuit challenge"
+            className={`h-9 rounded-xl border px-2.5 flex items-center gap-1.5 text-xs font-bold transition-colors ${isChallengeVisible && isChallengeOpen
+              ? 'border-[#347f7a] bg-[#347f7a] text-white'
+              : isDarkMode
+                ? 'border-slate-700 bg-slate-800 text-teal-300 hover:border-teal-400'
+                : 'border-[#203247]/15 bg-white text-[#347f7a] hover:border-[#347f7a]'
+              }`}
+          >
+            <Sparkles size={14} /> <span className="hidden sm:inline">Challenge</span>
+          </button>}
+
           {/* Help & Guide Modal Trigger */}
           <button
             onClick={() => setIsHelpOpen(true)}
@@ -1034,6 +1207,59 @@ export const TinkerLab = () => {
           </button>
         </div>
       </header>
+
+      {isChallengeVisible && starterLed && (
+        <GuidedChallengeCard
+          dark={isDarkMode}
+          topOffset={108}
+          expanded={isChallengeOpen}
+          onDismiss={() => { setIsChallengeVisible(false); setIsChallengeOpen(false); }}
+          eyebrow={initialProject ? 'TINKER NOTE · YOUR CIRCUIT' : 'TINKER NOTE · FIRST BUILD'}
+          title={starterChallengePhase === 'predict' ? 'Before power, make a call.' : starterChallengePhase === 'result' ? 'Did the LED match your prediction?' : starterChallengePhase === 'edit' ? 'Break the loop.' : 'What changed in the circuit?'}
+          description={starterChallengePhase === 'predict' ? `Look at ${projectName}. Predict whether its LED will light before you run the electrical solver.` : starterChallengePhase === 'result' ? 'Compare the live result with your prediction. Then change one wire and see how the path behaves.' : starterChallengePhase === 'edit' ? 'Stop the simulation, select the wire from the LED cathode to ground, and delete it. Then run the changed circuit.' : 'The simulator has recalculated the circuit. Connect the result to the path you changed.'}
+          step={starterChallengePhase === 'predict' ? 1 : starterChallengePhase === 'result' ? 2 : starterChallengePhase === 'edit' ? 2 : 3}
+          steps={['Predict', 'Change a wire', 'Explain']}
+        >
+          <div className={`flex flex-col gap-3 ${isDarkMode ? 'text-slate-100' : 'text-[#203247]'}`}>
+            {starterChallengePhase === 'predict' && <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className={`font-mono text-[9px] font-bold uppercase tracking-[.16em] ${isDarkMode ? 'text-teal-300' : 'text-[#347f7a]'}`}>Make a prediction</span>
+                  <p className={`mt-1 text-sm font-semibold ${isDarkMode ? 'text-white' : 'text-[#203247]'}`}>Will the LED light when you run this circuit?</p>
+                </div>
+                <div className="flex gap-2">
+                  {[true, false].map(value => (
+                    <button key={String(value)} type="button" aria-pressed={starterPrediction === value} onClick={() => setStarterPrediction(value)} className={`rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all ${starterPrediction === value ? 'border-[#347f7a] bg-[#347f7a] text-white shadow-sm' : isDarkMode ? 'border-white/10 bg-white/[.04] text-slate-200 hover:border-teal-400/50' : 'border-[#203247]/10 bg-[#f6f3eb] text-[#526b88] hover:border-[#347f7a]'}`}>
+                      {value ? 'Yes, it lights' : 'No, it stays dark'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button type="button" disabled={starterPrediction === null} onClick={runStarterChallenge} className="inline-flex w-fit items-center gap-2 rounded-full bg-[#203247] px-4 py-2.5 text-xs font-bold text-[#f6f3eb] transition-colors hover:bg-[#347f7a] disabled:cursor-not-allowed disabled:opacity-40">
+                <Play size={12} fill="currentColor" /> Run and compare <ArrowRight size={13} />
+              </button>
+            </>}
+            {starterChallengePhase === 'result' && <>
+              <div className={`rounded-xl border p-3 ${isDarkMode ? 'border-white/10 bg-white/[.04]' : 'border-[#203247]/8 bg-[#f6f3eb]'}`}>
+                <span className={`font-mono text-[9px] font-bold uppercase tracking-[.15em] ${isDarkMode ? 'text-teal-300' : 'text-[#347f7a]'}`}>Live result · LED {guidedLedIsLit ? 'on' : 'off'}</span>
+                <p className={`mt-1 text-xs leading-5 ${isDarkMode ? 'text-slate-300' : 'text-[#526b88]'}`}>{starterChallengeFeedback}</p>
+              </div>
+              <button type="button" onClick={() => { setIsSimulating(false); setStarterChallengePhase('edit'); }} className="inline-flex w-fit items-center gap-2 rounded-full bg-[#347f7a] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#286662]">Change one wire <ArrowRight size={13} /></button>
+            </>}
+            {starterChallengePhase === 'edit' && <>
+              <p className={`text-xs leading-5 ${isDarkMode ? 'text-slate-300' : 'text-[#526b88]'}`}>Use the workbench to remove the LED’s ground wire. This opens the loop while leaving the battery and resistor in place.</p>
+              <button type="button" onClick={runStarterChallenge} className="inline-flex w-fit items-center gap-2 rounded-full bg-[#203247] px-4 py-2.5 text-xs font-bold text-[#f6f3eb] transition-colors hover:bg-[#347f7a]"><Play size={12} fill="currentColor" /> Run changed circuit</button>
+            </>}
+            {starterChallengePhase === 'review' && <>
+              <div className={`rounded-xl border p-3 ${isDarkMode ? 'border-white/10 bg-white/[.04]' : 'border-[#203247]/8 bg-[#f6f3eb]'}`}>
+                <span className={`font-mono text-[9px] font-bold uppercase tracking-[.15em] ${isDarkMode ? 'text-teal-300' : 'text-[#347f7a]'}`}>Compare the result · LED {guidedLedIsLit ? 'on' : 'off'}</span>
+                <p className={`mt-1 text-xs leading-5 ${isDarkMode ? 'text-slate-300' : 'text-[#526b88]'}`}>{starterChallengeFeedback}</p>
+              </div>
+              <button type="button" onClick={() => handleLoadPreset(CIRCUIT_PRESETS[0])} className={`inline-flex w-fit items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-bold transition-colors ${isDarkMode ? 'border-white/15 bg-white/[.04] text-white hover:border-teal-400/50' : 'border-[#203247]/12 bg-white text-[#203247] hover:border-[#347f7a]'}`}><RotateCw size={13} /> Reset starter circuit</button>
+            </>}
+          </div>
+        </GuidedChallengeCard>
+      )}
 
       {/* 2. SECONDARY ACTION TOOLBAR (SIGNALSCHOOL DESK TOOLS) */}
       <div className={`h-11 px-4 flex items-center justify-between border-b backdrop-blur-md z-40 transition-colors duration-300 ${isDarkMode
@@ -1202,6 +1428,15 @@ export const TinkerLab = () => {
             <span className={`w-2 h-2 rounded-full ${isSimulating ? 'bg-emerald-400 animate-ping' : 'bg-slate-400'}`} />
             <span>{isSimulating ? (simulationResult?.hasClosedCircuit ? 'Closed Loop Active' : 'Open Loop (No Current)') : 'Workbench Ready'}</span>
           </div>
+
+          <button
+            type="button"
+            onClick={saveProjectNow}
+            title={lastSavedAt ? `Saved on this device at ${new Date(lastSavedAt).toLocaleTimeString()}` : 'Save this circuit on this device'}
+            className={`hidden sm:flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-bold transition-colors md:inline-flex ${isDarkMode ? 'border-slate-700 bg-slate-800 text-teal-300 hover:border-teal-400' : 'border-[#203247]/15 bg-white text-[#347f7a] hover:border-[#347f7a]'}`}
+          >
+            <Save size={13} /> <span>{lastSavedAt ? 'Saved' : 'Save project'}</span>
+          </button>
 
           {/* Arduino Code Button (Tinkercad Circuits style) */}
           <button
@@ -1603,6 +1838,157 @@ export const TinkerLab = () => {
                   );
                 })()}
 
+                {selectedComponent.type === 'buzzer' && (() => {
+                  const freq = selectedComponent.props?.frequency ?? 2000;
+                  const bState = isSimulating && simulationResult?.componentStates?.[selectedComponent.id];
+                  return (
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-xs opacity-75">DC Tone:</span>
+                      <input
+                        type="range"
+                        min="200"
+                        max="5000"
+                        step="50"
+                        value={freq}
+                        onChange={e => handleUpdateComponent(selectedComponent.id, {
+                          props: { ...selectedComponent.props, frequency: parseInt(e.target.value, 10) }
+                        })}
+                        className="w-20 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#347F7A]"
+                      />
+                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg border bg-slate-50 border-slate-200 text-slate-800">
+                        {bState?.isBuzzing ? bState.frequency : freq} Hz
+                      </span>
+                      {isSimulating && bState?.isBuzzing && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-bold border border-emerald-500/30 flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Buzzing • {bState.currentMa} mA
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {selectedComponent.type === 'servo_motor' && (() => {
+                  const angle = selectedComponent.props?.angle ?? 90;
+                  const sState = isSimulating && simulationResult?.componentStates?.[selectedComponent.id];
+                  const liveAngle = sState ? sState.angle : angle;
+                  return (
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-xs opacity-75">Angle:</span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="180"
+                        value={angle}
+                        onChange={e => handleUpdateComponent(selectedComponent.id, {
+                          props: { ...selectedComponent.props, angle: parseInt(e.target.value, 10) }
+                        })}
+                        className="w-20 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#347F7A]"
+                      />
+                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg border bg-slate-50 border-slate-200 text-slate-800">
+                        {liveAngle}°
+                      </span>
+                      {isSimulating && sState?.isPowered && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 font-bold border border-sky-500/30">
+                          Powered • {sState.currentMa} mA
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {selectedComponent.type === 'ultrasonic' && (() => {
+                  const dist = selectedComponent.props?.distanceCm ?? 50;
+                  const uState = isSimulating && simulationResult?.componentStates?.[selectedComponent.id];
+                  return (
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-xs opacity-75">Target Distance:</span>
+                      <input
+                        type="range"
+                        min="2"
+                        max="400"
+                        value={dist}
+                        onChange={e => handleUpdateComponent(selectedComponent.id, {
+                          props: { ...selectedComponent.props, distanceCm: parseInt(e.target.value, 10) }
+                        })}
+                        className="w-24 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#347F7A]"
+                      />
+                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg border bg-slate-50 border-slate-200 text-slate-800">
+                        {dist} cm
+                      </span>
+                      {isSimulating && uState?.isPowered && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-700 font-bold border border-blue-500/30">
+                          Echo: {uState.pulseUs} µs
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {selectedComponent.type === 'seven_segment' && (() => {
+                  const segState = isSimulating && simulationResult?.componentStates?.[selectedComponent.id];
+                  return (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs opacity-75">Common:</span>
+                      <TinkerSelect
+                        value={selectedComponent.props?.common || 'cathode'}
+                        options={RGB_LED_COMMON_OPTIONS}
+                        onChange={val => handleUpdateComponent(selectedComponent.id, {
+                          props: { ...selectedComponent.props, common: val }
+                        })}
+                        isDarkMode={false}
+                      />
+                      <span className="text-xs opacity-75">Color:</span>
+                      <TinkerSelect
+                        value={selectedComponent.props?.color || 'red'}
+                        options={[
+                          { value: 'red', label: 'Red', dot: '#EF4444' },
+                          { value: 'green', label: 'Green', dot: '#22C55E' },
+                          { value: 'blue', label: 'Blue', dot: '#3B82F6' },
+                          { value: 'amber', label: 'Amber', dot: '#F59E0B' }
+                        ]}
+                        onChange={val => handleUpdateComponent(selectedComponent.id, {
+                          props: { ...selectedComponent.props, color: val }
+                        })}
+                        isDarkMode={false}
+                      />
+                      {isSimulating && segState?.isBurnedOut && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-red-500/15 text-red-600 font-bold border border-red-500/30 animate-pulse">
+                          ⚠️ Overcurrent Burnout
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {selectedComponent.type === 'temp_sensor' && (() => {
+                  const temp = selectedComponent.props?.temperatureC ?? 25;
+                  const tState = isSimulating && simulationResult?.componentStates?.[selectedComponent.id];
+                  return (
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-xs opacity-75">Temp:</span>
+                      <input
+                        type="range"
+                        min="-40"
+                        max="125"
+                        value={temp}
+                        onChange={e => handleUpdateComponent(selectedComponent.id, {
+                          props: { ...selectedComponent.props, temperatureC: parseInt(e.target.value, 10) }
+                        })}
+                        className="w-24 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#347F7A]"
+                      />
+                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg border bg-slate-50 border-slate-200 text-slate-800">
+                        {temp}°C
+                      </span>
+                      {isSimulating && tState?.isPowered && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-700 font-bold border border-orange-500/30">
+                          Vout: {tState.vOut}V
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {(selectedComponent.type === 'transistor_npn' || selectedComponent.type === 'transistor') && (() => {
                   const tState = isSimulating && simulationResult?.componentStates?.[selectedComponent.id];
                   return (
@@ -1769,6 +2155,16 @@ export const TinkerLab = () => {
                                       ? `LED RGB (5mm 4-Pin Tri-Color)`
                                       : c.type === 'dc_motor'
                                         ? 'DC Motor (Hobby 3V–9V)'
+                                      : c.type === 'buzzer'
+                                        ? 'Piezo Buzzer'
+                                      : c.type === 'servo_motor'
+                                        ? 'SG90 Micro Servo Motor'
+                                      : c.type === 'ultrasonic'
+                                        ? 'HC-SR04 Ultrasonic Sensor'
+                                      : c.type === 'seven_segment'
+                                        ? `7-Segment Display (${c.props?.common || 'cathode'})`
+                                      : c.type === 'temp_sensor'
+                                        ? 'TMP36 Temperature Sensor'
                                       : c.type === 'arduino_uno'
                                          ? 'Arduino Uno R3 (ATmega328P)'
                                          : c.type.replace('_', ' ').toUpperCase();

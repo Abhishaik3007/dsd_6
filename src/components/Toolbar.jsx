@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Trash2, Cpu, Download, Upload, MoreVertical, Redo2, Undo2, ArrowLeft } from 'lucide-react';
+import { Check, ChevronDown, Trash2, Cpu, Download, Upload, MoreVertical, Redo2, Undo2, ArrowLeft, Sparkles } from 'lucide-react';
 import { useHub } from '../context/HubContext';
 
-export default function Toolbar({ onClear, onLoadPreset, currentPreset, onSaveCircuit, onLoadCircuit, onCircuitError, canSaveCircuit, onUndo, onRedo, canUndo, canRedo }) {
+export default function Toolbar({ onClear, onLoadPreset, currentPreset, onSaveCircuit, onLoadCircuit, onCircuitError, canSaveCircuit, onUndo, onRedo, canUndo, canRedo, challengeOpen = false, onToggleChallenge }) {
   const { setActiveTab } = useHub();
   const [isPresetMenuOpen, setIsPresetMenuOpen] = useState(false);
   const [isActionsMenuOpen, setIsActionsMenuOpen] = useState(false);
@@ -109,20 +109,9 @@ export default function Toolbar({ onClear, onLoadPreset, currentPreset, onSaveCi
       <div className="toolbar-title">
         <button
           type="button"
+          className="toolbar-back-btn"
           onClick={() => setActiveTab('digital-catalog')}
           title="Back to Circuits Directory"
-          style={{
-            background: 'rgba(255,255,255,0.06)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: '6px',
-            color: 'inherit',
-            cursor: 'pointer',
-            padding: '5px 7px',
-            marginRight: '6px',
-            display: 'flex',
-            alignItems: 'center',
-            transition: 'all 0.2s'
-          }}
         >
           <ArrowLeft size={14} />
         </button>
@@ -144,6 +133,17 @@ export default function Toolbar({ onClear, onLoadPreset, currentPreset, onSaveCi
             <Redo2 size={18} />
           </button>
         </div>
+        {onToggleChallenge && <button
+          type="button"
+          className="toolbar-history-btn"
+          onClick={onToggleChallenge}
+          aria-pressed={challengeOpen}
+          aria-label={`${challengeOpen ? 'Close' : 'Open'} guided circuit challenge`}
+          title={`${challengeOpen ? 'Close' : 'Open'} guided circuit challenge`}
+          style={{ width: 'auto', padding: '0 10px', gap: 7, borderColor: challengeOpen ? '#347f7a' : undefined, background: challengeOpen ? '#347f7a' : undefined, color: challengeOpen ? '#ffffff' : '#cbd5e1' }}
+        >
+          <Sparkles size={15} /> <span className="hidden sm:inline">Challenge</span>
+        </button>}
         <div className={`preset-container ${isPresetMenuOpen ? 'is-open' : ''}`} ref={presetRef}>
           <span className="preset-label">Load Preset</span>
           <button

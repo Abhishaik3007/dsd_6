@@ -379,6 +379,10 @@ export function transpileArduino(sourceCode) {
   code = code.replace(/\banalogWrite\s*\(/g, '__analogWrite(');
   code = code.replace(/\banalogRead\s*\(/g, '__analogRead(');
   code = code.replace(/\bpinMode\s*\(/g, '__pinMode(');
+  code = code.replace(/\btone\s*\(/g, '__tone(');
+  code = code.replace(/\bnoTone\s*\(/g, '__noTone(');
+  code = code.replace(/\bpulseIn\s*\(/g, '__pulseIn(');
+  code = code.replace(/\bServo\s+([A-Za-z0-9_]+)\s*;/g, 'const $1 = new __Servo();');
   code = code.replace(/\bmillis\s*\(\s*\)/g, '__millis()');
   code = code.replace(/\bmicros\s*\(\s*\)/g, '__micros()');
 
@@ -391,6 +395,12 @@ export function transpileArduino(sourceCode) {
         __analogWrite,
         __analogRead,
         __pinMode,
+        __tone,
+        __noTone,
+        __pulseIn,
+        __servoAttach,
+        __servoWrite,
+        __servoDetach,
         __delay,
         __serialPrint,
         __serialPrintln,
@@ -403,6 +413,18 @@ export function transpileArduino(sourceCode) {
         __isRunning,
         __yield
       } = env;
+
+      class __Servo {
+        constructor() { this._pin = null; this._angle = 90; }
+        attach(pin) { this._pin = pin; __servoAttach(pin, this._angle); }
+        write(angle) {
+          this._angle = Math.max(0, Math.min(180, Number(angle) || 0));
+          if (this._pin !== null) __servoWrite(this._pin, this._angle);
+        }
+        read() { return this._angle; }
+        attached() { return this._pin !== null; }
+        detach() { if (this._pin !== null) { __servoDetach(this._pin); this._pin = null; } }
+      }
 
       const HIGH = 1;
       const LOW = 0;
@@ -489,7 +511,10 @@ export class ArduinoRunner {
     this.isRunning = false;
     this.startTime = 0;
     this.pinVoltages = {};     // Pin voltages driven as OUTPUT (0..13)
+    this.pinTones = {};        // Active tone(pin, freq) frequencies in Hz
+    this.pinServoAngles = {};  // Active Servo.write(angle) angles (0..180)
     this.externalVoltages = {}; // External circuit voltages arriving at pins (0..13, a0..a5)
+    this.externalPulseUs = {};  // External ultrasonic echo pulse widths in microseconds
     this.pinModes = {};
     this.lLed = false;
     this.txLed = false;
@@ -498,10 +523,15 @@ export class ArduinoRunner {
     this.serialInputQueue = '';
     this.txTimer = null;
     this.rxTimer = null;
+    this.toneTimers = {};
   }
 
   setExternalVoltages(voltages = {}) {
     this.externalVoltages = { ...voltages };
+  }
+
+  setExternalPulseUs(pulses = {}) {
+    this.externalPulseUs = { ...pulses };
   }
 
   start(sourceCode) {
@@ -509,6 +539,8 @@ export class ArduinoRunner {
     this.isRunning = true;
     this.startTime = Date.now();
     this.pinVoltages = { 13: 0.0 };
+    this.pinTones = {};
+    this.pinServoAngles = {};
     this.serialInputQueue = '';
     this.lLed = false;
     this.txLed = false;
@@ -604,6 +636,72 @@ export class ArduinoRunner {
             pinNum = 14 + parseInt(pin.slice(1), 10);
           }
           this.pinModes[pinNum] = mode;
+        },
+
+        __tone: (pin, freq, duration) => {
+          if (!this.isRunning) return;
+          const pinNum = parseInt(pin, 10);
+          const hz = Math.max(31, Math.min(20000, Math.round(Number(freq) || 0)));
+          this.pinTones[pinNum] = hz;
+          this.pinVoltages[pinNum] = 2.5; // 50% duty square wave average
+          if (this.toneTimers[pinNum]) {
+            clearTimeout(this.toneTimers[pinNum]);
+            delete this.toneTimers[pinNum];
+          }
+          if (duration !== undefined && Number(duration) > 0) {
+            this.toneTimers[pinNum] = setTimeout(() => {
+              if (!this.isRunning) return;
+              delete this.pinTones[pinNum];
+              this.pinVoltages[pinNum] = 0.0;
+              this._notifyState();
+            }, Number(duration));
+          }
+          this._notifyState();
+        },
+
+        __noTone: (pin) => {
+          if (!this.isRunning) return;
+          const pinNum = parseInt(pin, 10);
+          if (this.toneTimers[pinNum]) {
+            clearTimeout(this.toneTimers[pinNum]);
+            delete this.toneTimers[pinNum];
+          }
+          delete this.pinTones[pinNum];
+          this.pinVoltages[pinNum] = 0.0;
+          this._notifyState();
+        },
+
+        __pulseIn: (pin, state) => {
+          let pinNum = parseInt(pin, 10);
+          if (typeof pin === 'string' && pin.match(/^[aA](\d+)$/)) {
+            pinNum = 14 + parseInt(pin.slice(1), 10);
+          }
+          return this.externalPulseUs[pinNum] || 0;
+        },
+
+        __servoAttach: (pin, angle = 90) => {
+          if (!this.isRunning) return;
+          const pinNum = parseInt(pin, 10);
+          this.pinServoAngles[pinNum] = Math.max(0, Math.min(180, Number(angle) || 90));
+          this.pinVoltages[pinNum] = 1.5;
+          this._notifyState();
+        },
+
+        __servoWrite: (pin, angle) => {
+          if (!this.isRunning) return;
+          const pinNum = parseInt(pin, 10);
+          const clamped = Math.max(0, Math.min(180, Math.round(Number(angle) || 0)));
+          this.pinServoAngles[pinNum] = clamped;
+          this.pinVoltages[pinNum] = 1.0 + (clamped / 180) * 1.5;
+          this._notifyState();
+        },
+
+        __servoDetach: (pin) => {
+          if (!this.isRunning) return;
+          const pinNum = parseInt(pin, 10);
+          delete this.pinServoAngles[pinNum];
+          this.pinVoltages[pinNum] = 0.0;
+          this._notifyState();
         },
 
         __delay: (ms) => {
@@ -717,7 +815,13 @@ export class ArduinoRunner {
     if (this.onStateChange) {
       this.onStateChange(
         { ...this.pinVoltages },
-        { lLed: this.lLed, txLed: this.txLed, rxLed: this.rxLed }
+        {
+          lLed: this.lLed,
+          txLed: this.txLed,
+          rxLed: this.rxLed,
+          pinTones: { ...this.pinTones },
+          pinServoAngles: { ...this.pinServoAngles }
+        }
       );
     }
   }
@@ -732,7 +836,11 @@ export class ArduinoRunner {
       clearTimeout(this.rxTimer);
       this.rxTimer = null;
     }
+    Object.values(this.toneTimers).forEach(t => clearTimeout(t));
+    this.toneTimers = {};
     this.pinVoltages = {};
+    this.pinTones = {};
+    this.pinServoAngles = {};
     for (let i = 0; i <= 13; i++) {
       this.pinVoltages[i] = 0.0;
     }

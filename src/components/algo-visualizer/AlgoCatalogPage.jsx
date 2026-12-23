@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useHub } from '../../context/HubContext';
 import { ALGORITHM_ITEMS } from './algoCatalogData';
 import { SignalSchoolLogo } from '../common/SignalSchoolLogo';
+import { LabLearningPath } from '../common/LabLearningPath';
 import { 
   Search, ArrowRight, ArrowUpRight, Sparkles, Filter, Play, BookOpen, 
   BarChart2, Compass, Boxes, GitBranch, Layers
@@ -119,6 +120,30 @@ export const AlgoCatalogPage = () => {
           </div>
         </div>
       </section>
+
+      <LabLearningPath
+        learningPathId="algorithms"
+        eyebrow="First build · algorithms"
+        title="Watch a search problem shrink one decision at a time."
+        description="Binary search is a quick way to see an algorithmic idea become a repeatable process. Make a prediction before each step, then trace the bounds."
+        outcome="Trace a sorted search and explain O(log n)"
+        duration="10 min"
+        steps={[
+          { title: 'Set the problem', detail: 'Use a sorted list and choose a target value.' },
+          { title: 'Predict the midpoint', detail: 'Decide which half can still contain the target.' },
+          { title: 'Trace the bounds', detail: 'Step through the visualizer and count each comparison.' }
+        ]}
+        actionLabel="Trace binary search"
+        onStart={() => launchAlgoLab('binary')}
+        onRead={() => openAlgoDoc('binary')}
+        challenge={{
+          questions: [
+            { prompt: 'What must be true before binary search can discard half the list?', choices: ['The list is sorted', 'The list has an even length', 'The target is at an end'], correct: 0, feedback: 'Correct. Sorted order tells us which half cannot contain the target.' },
+            { prompt: 'After checking the midpoint, what does binary search do?', choices: ['Checks every remaining value', 'Keeps only the possible half', 'Shuffles the list'], correct: 1, feedback: 'Yes. It keeps the half that could still contain the target.' },
+            { prompt: 'How does the number of candidates change each step?', choices: ['It roughly halves', 'It drops by exactly one', 'It doubles'], correct: 0, feedback: 'Exactly. Repeatedly halving the search space gives O(log n) time.' }
+          ]
+        }}
+      />
 
       {/* ALGORITHM CARDS GRID - IDENTICAL DESIGN SYSTEM AS DSA CATALOG */}
       <section className="mx-auto max-w-[1440px] 2xl:max-w-[1560px] px-5 py-12 sm:px-8">
